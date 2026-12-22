@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Быстрый установщик</string>
+    <string name="xposed_description">Быстрый Root/Shizuku-установщик (APK/APKS/APKM/XAPK) и глобальная подмена источника установки (LSPosed API 102) • by Neuromaniac</string>
+</resources>
