@@ -4,10 +4,12 @@
 
 **Fast Root / Shizuku APK installer & LSPosed install-source manager for Android 8–16 (HyperOS / MIUI friendly)**
 
-![Platform](https://img.shields.io/badge/Android-8.0--16%20(API%2026--36)-3DDC84?style=flat-square&logo=android&logoColor=white)
+[![Release](https://img.shields.io/github/v/release/MiroslavRadzivill/FastInstaller?style=flat-square&color=00B894)](https://github.com/MiroslavRadzivill/FastInstaller/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/MiroslavRadzivill/FastInstaller/total?style=flat-square&color=0984E3)](https://github.com/MiroslavRadzivill/FastInstaller/releases/latest)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg?style=flat-square)](LICENSE)
+![Platform](https://img.shields.io/badge/Android-8.0--16%20%28API%2026--36%29-3DDC84?style=flat-square&logo=android&logoColor=white)
 ![LSPosed](https://img.shields.io/badge/LSPosed-libxposed%20API%20102-6C5CE7?style=flat-square)
 ![Arch](https://img.shields.io/badge/ABI-arm64--v8a-0984E3?style=flat-square)
-![Version](https://img.shields.io/badge/Release-v2.3-00B894?style=flat-square)
 
 **English** · [Русский](#-русский)
 
@@ -34,10 +36,19 @@
 
 ## 📦 Download & Install
 
+| Asset | Size | SHA-256 |
+| --- | --- | --- |
+| [`FastInstaller-v2.3.apk`](https://github.com/MiroslavRadzivill/FastInstaller/releases/latest/download/FastInstaller-v2.3.apk) | 1.8 MB | `206f7bdefc15d05e58623da9345d8a49161a92c86bbedcb0572d1223cdba62bf` |
+| [`FastInstaller-v2.3-SHA256SUMS`](https://github.com/MiroslavRadzivill/FastInstaller/releases/latest/download/FastInstaller-v2.3-SHA256SUMS) | — | Checksum file |
+
+> **Signing certificate SHA-256:** `B9:8B:CA:C7:0D:05:E9:82:2A:70:6C:52:35:C6:1B:3E:19:CF:38:98:CA:65:04:CD:55:6D:4B:F3:08:5E:A1:03` (`CN=Neuromaniac AI`)
+
 1. Download **`FastInstaller-v2.3.apk`** from [Releases](https://github.com/MiroslavRadzivill/FastInstaller/releases/latest).
 2. Install the APK (if switching from a build signed with a different key, uninstall the previous copy once).
 3. *(Optional, for interception & source spoofing)* Enable **FastInstaller** in **LSPosed** with scope **System Framework (`android` / `system`)**, then reboot.
 4. Open the app — badge should show **LSPosed активен** (`XposedService` bound cleanly with both `service-102.0.0.jar` and `interface-102.0.0.jar` bundled).
+
+See [CHANGELOG.md](CHANGELOG.md) for release notes.
 
 ## 🧱 Architecture
 
