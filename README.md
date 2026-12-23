@@ -32,15 +32,15 @@
 - **Batch archive install:** installs multiple APKs from a single archive.
 - **Post-install `dex2oat` optimization:** `off` / `verify` / `speed-profile` / `speed` / `everything`.
 - **Wi-Fi Receiver:** built-in HTTP drag-and-drop uploader (`http://<ip>:<port>`) to send APKs directly from PC.
-- **4 languages (EN / RU / AR / ZH):** full localization (239 strings) with RTL support (`android:supportsRtl="true"`) and dynamic `lang`/`dir` on the Wi-Fi uploader page.
+- **7 languages (EN / RU / AR / ZH / ES / HI / FA):** full localization (239 strings) with RTL support (`android:supportsRtl="true"` for Arabic & Persian) and dynamic `lang`/`dir` on the Wi-Fi uploader page.
 - **Quick Settings tiles:** instant recent APK picker & Play Store spoof toggle.
 
 ## 📦 Download & Install
 
 | Asset | Size | SHA-256 |
 | --- | --- | --- |
-| [`FastInstaller.apk`](https://github.com/MiroslavRadzivill/FastInstaller/releases/latest/download/FastInstaller.apk) | 1.8 MB (1,869,166 B) | `258c96912f2931b9a094ef78f624fd2f2b779431029b4299c9375d48bcc71aac` |
-| [`FastInstaller-v2.4-SHA256SUMS`](https://github.com/MiroslavRadzivill/FastInstaller/releases/latest/download/FastInstaller-v2.4-SHA256SUMS) | — | Checksum file |
+| [`FastInstaller.apk`](https://github.com/MiroslavRadzivill/FastInstaller/releases/latest/download/FastInstaller.apk) | 1.8 MB (1,918,319 B) | `ad07a1e077e4924391563a8b42331fc945601083dd1d43ae2a840543eb740366` |
+| [`FastInstaller-v2.5-SHA256SUMS`](https://github.com/MiroslavRadzivill/FastInstaller/releases/latest/download/FastInstaller-v2.5-SHA256SUMS) | — | Checksum file |
 
 > **Signing certificate SHA-256:** `B9:8B:CA:C7:0D:05:E9:82:2A:70:6C:52:35:C6:1B:3E:19:CF:38:98:CA:65:04:CD:55:6D:4B:F3:08:5E:A1:03` (`CN=Neuromaniac AI`)
 
@@ -97,7 +97,7 @@ Requires JDK 21 (targeting Java 11 bytecode), Android SDK 36 (`android.jar`, `aa
 - Откат версий, `--bypass-low-target-sdk-block`, `--request-update-ownership` (Android 14+), выбор `--user`, авто-обход HyperOS/MIUI (`-i`), бэкап старой версии в `Download/FastInstaller_Backups`, пакетная установка из архивов.
 - Пост-установочная оптимизация `dex2oat` (`verify` / `speed-profile` / `speed` / `everything`).
 - Встроенный Wi-Fi-приёмник для перетаскивания APK с ПК и плитки быстрых настроек в шторке.
-- **4 языка (EN / RU / AR / ZH):** полная локализация (239 строк), поддержка RTL (`android:supportsRtl="true"`) и автоматический `lang`/`dir` на странице загрузки по Wi-Fi.
+- **7 языков (EN / RU / AR / ZH / ES / HI / FA):** полная локализация (239 строк), поддержка RTL (`android:supportsRtl="true"` для арабского и фарси) и автоматический `lang`/`dir` на странице загрузки по Wi-Fi.
 
 ### Установка
 1. Скачай **`FastInstaller.apk`** из [Releases](https://github.com/MiroslavRadzivill/FastInstaller/releases/latest).

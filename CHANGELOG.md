@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.5
+- Added 3 new full localizations (239 string resources each): **Spanish (`values-es/`)**, **Hindi (`values-hi/`)**, and **Persian / Farsi (`values-fa/`)**.
+- Now supports **7 languages total**: EN, RU, AR (RTL), ZH, ES, HI, FA (RTL).
+- Updated `about_title` to `v2.5` across all 7 locales.
+
 ## v2.4
 - Full localization across **4 languages**: English (`values/`), Russian (`values-ru/`), Arabic (`values-ar/`), and Simplified Chinese (`values-zh/`) — 239 string resources each.
 - Enabled full RTL support (`android:supportsRtl="true"`) in `AndroidManifest.xml` and dynamic `lang`/`dir` attributes in the Wi-Fi Receiver web page.

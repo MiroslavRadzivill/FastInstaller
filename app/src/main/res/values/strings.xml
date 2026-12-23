@@ -91,7 +91,7 @@
     <string name="pref_dex_title">dex2oat optimization</string>
     <string name="pref_user_title">Install profile (--user)</string>
     <string name="sec_about">About</string>
-    <string name="about_title">Fast Installer v2.4</string>
+    <string name="about_title">Fast Installer v2.5</string>
     <string name="about_sub">Author: Neuromaniac • %1$s</string>
     <string name="spoof_active_fmt">Active: %1$s</string>
     <string name="toast_spoof_on">Source spoof enabled</string>
