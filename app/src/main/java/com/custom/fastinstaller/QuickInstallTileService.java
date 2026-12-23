@@ -14,9 +14,9 @@ public class QuickInstallTileService extends TileService {
         Tile tile = getQsTile();
         if (tile != null) {
             tile.setState(Tile.STATE_INACTIVE);
-            tile.setLabel("Быстрый APK");
+            tile.setLabel(getString(R.string.tile_quick_install));
             if (Build.VERSION.SDK_INT >= 29) {
-                tile.setSubtitle("Последний файл");
+                tile.setSubtitle(getString(R.string.tile_quick_install_sub));
             }
             tile.updateTile();
         }

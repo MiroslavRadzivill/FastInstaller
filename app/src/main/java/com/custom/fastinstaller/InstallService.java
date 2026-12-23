@@ -145,8 +145,8 @@ public class InstallService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         InstallJob peek = currentJob != null ? currentJob : QUEUE.peek();
-        String title = peek != null ? ("Установка: " + peek.appName) : "Быстрый установщик";
-        Notification n = buildProgressNotification(peek, title, "Подготовка...", 0);
+        String title = peek != null ? getString(R.string.notif_installing_title, peek.appName) : getString(R.string.app_name);
+        Notification n = buildProgressNotification(peek, title, getString(R.string.notif_preparing), 0);
         if (Build.VERSION.SDK_INT >= 29) {
             startForeground(NOTIF_PROGRESS_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
         } else {
@@ -202,7 +202,7 @@ public class InstallService extends Service {
             if (nm != null && (now - lastNotifUpdate[0] >= 180 || milestone)) {
                 lastNotifUpdate[0] = now;
                 lastPct[0] = pct;
-                nm.notify(NOTIF_PROGRESS_ID, buildProgressNotification(job, "Установка: " + job.appName, stage, pct));
+                nm.notify(NOTIF_PROGRESS_ID, buildProgressNotification(job, getString(R.string.notif_installing_title, job.appName), stage, pct));
             }
             Listener l = activeListener;
             if (l != null) {
@@ -290,14 +290,14 @@ public class InstallService extends Service {
             String sizeStr = formatSize(job.totalSizeBytes);
 
             String doneMsg = job.queueCount > 1
-                    ? ("Установлено из очереди: " + job.queueCount + " (" + elapsedStr + ")")
+                    ? getString(R.string.notif_queue_done, job.queueCount, elapsedStr)
                     : (job.installState == PackageInspector.InstallState.UPDATE
-                            ? ("Успешно обновлено за " + elapsedStr)
-                            : ("Успешно установлено за " + elapsedStr));
+                            ? getString(R.string.notif_updated_in, elapsedStr)
+                            : getString(R.string.notif_installed_in, elapsedStr));
 
             String notifTitle = job.queueCount > 1
-                    ? ("Установлено приложений: " + job.queueCount)
-                    : ((job.installState == PackageInspector.InstallState.UPDATE ? "Обновлено: " : "Установлено: ") + job.appName);
+                    ? getString(R.string.notif_apps_installed, job.queueCount)
+                    : getString(job.installState == PackageInspector.InstallState.UPDATE ? R.string.notif_updated_app : R.string.notif_installed_app, job.appName);
 
             StringBuilder shortText = new StringBuilder();
             if (job.versionSummary != null && !job.versionSummary.isEmpty()) {
@@ -310,7 +310,7 @@ public class InstallService extends Service {
                 bigText.append('\n').append(job.packageName);
             }
             if (fileDeleted) {
-                bigText.append("\nИсходный файл удалён");
+                bigText.append("\n").append(getString(R.string.notif_source_deleted));
             }
 
             postResultNotification(job, notifTitle, shortText.toString(), bigText.toString(), job.packageName, true, fileDeleted);
@@ -320,7 +320,7 @@ public class InstallService extends Service {
                 MAIN.post(() -> l.onSuccess(doneMsg, job.packageName));
             }
         } catch (Throwable t) {
-            String err = t.getMessage() != null ? t.getMessage() : "Неизвестная ошибка";
+            String err = t.getMessage() != null ? t.getMessage() : getString(R.string.notif_unknown_error);
             Listener l = activeListener;
             if (l != null && RootInstaller.isSignatureConflictError(err)) {
                 preserveTempForRetry = true;
@@ -328,9 +328,9 @@ public class InstallService extends Service {
             String elapsedStr = formatElapsed(System.currentTimeMillis() - startMs);
             postResultNotification(
                     job,
-                    "Ошибка установки: " + job.appName,
+                    getString(R.string.notif_error_title, job.appName),
                     err,
-                    err + "\nПакет: " + (job.packageName != null ? job.packageName : "—") + " • " + elapsedStr,
+                    err + "\n" + getString(R.string.notif_error_pkg_line, job.packageName != null ? job.packageName : "—", elapsedStr),
                     null,
                     false,
                     false
@@ -356,7 +356,7 @@ public class InstallService extends Service {
 
         NotificationChannel progress = new NotificationChannel(
                 CHANNEL_PROGRESS,
-                "Процесс установки (Live)",
+                getString(R.string.notif_channel_progress),
                 NotificationManager.IMPORTANCE_DEFAULT
         );
         progress.setSound(null, null);
@@ -367,7 +367,7 @@ public class InstallService extends Service {
 
         NotificationChannel result = new NotificationChannel(
                 CHANNEL_RESULT,
-                "Результат установки",
+                getString(R.string.notif_channel_result),
                 NotificationManager.IMPORTANCE_HIGH
         );
         nm.createNotificationChannel(result);
@@ -471,7 +471,7 @@ public class InstallService extends Service {
             if (launchIntent != null) {
                 launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 PendingIntent openPi = PendingIntent.getActivity(this, NOTIF_SEQ.incrementAndGet(), launchIntent, piFlags);
-                b.addAction(new Notification.Action.Builder(null, "Открыть", openPi).build());
+                b.addAction(new Notification.Action.Builder(null, getString(R.string.notif_action_open), openPi).build());
             }
 
             Intent detailsIntent = new Intent(
@@ -479,7 +479,7 @@ public class InstallService extends Service {
                     Uri.parse("package:" + launchPkg)
             ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             PendingIntent detailsPi = PendingIntent.getActivity(this, NOTIF_SEQ.incrementAndGet(), detailsIntent, piFlags);
-            b.addAction(new Notification.Action.Builder(null, "О приложении", detailsPi).build());
+            b.addAction(new Notification.Action.Builder(null, getString(R.string.notif_action_app_info), detailsPi).build());
         }
 
         if (success && !alreadyDeleted && job != null && job.realFilePath != null) {
@@ -495,7 +495,7 @@ public class InstallService extends Service {
                         delIntent,
                         PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
                 );
-                b.addAction(new Notification.Action.Builder(null, "Удалить APK", delPi).build());
+                b.addAction(new Notification.Action.Builder(null, getString(R.string.notif_action_delete_apk), delPi).build());
             }
         }
 
@@ -527,16 +527,16 @@ public class InstallService extends Service {
         }
     }
 
-    private static String formatElapsed(long ms) {
-        if (ms < 1000) return ms + " мс";
-        return String.format(Locale.US, "%.1f с", ms / 1000.0);
+    private String formatElapsed(long ms) {
+        if (ms < 1000) return getString(R.string.unit_ms, ms);
+        return getString(R.string.unit_sec, ms / 1000.0);
     }
 
-    private static String formatSize(long bytes) {
+    private String formatSize(long bytes) {
         if (bytes < 1024 * 1024) {
-            return String.format(Locale.US, "%.1f КБ", bytes / 1024.0);
+            return getString(R.string.unit_kb, bytes / 1024.0);
         }
-        return String.format(Locale.US, "%.1f МБ", bytes / (1024.0 * 1024.0));
+        return getString(R.string.unit_mb, bytes / (1024.0 * 1024.0));
     }
 
     @Override

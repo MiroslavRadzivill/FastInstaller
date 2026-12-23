@@ -82,14 +82,14 @@ public class QuickRecentActivity extends Activity {
         sheet.addView(handle, handleLp);
 
         TextView title = new TextView(this);
-        title.setText("Быстрая установка");
+        title.setText(R.string.quick_title);
         title.setTextColor(textPrimary);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         sheet.addView(title);
 
         TextView sub = new TextView(this);
-        sub.setText("Недавние APK и архивы в загрузках");
+        sub.setText(R.string.quick_sub);
         sub.setTextColor(textSecondary);
         sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         sub.setPadding(0, dp(2), 0, dp(12));
@@ -98,7 +98,7 @@ public class QuickRecentActivity extends Activity {
         List<File> recent = findRecentInstallables();
         if (recent.isEmpty()) {
             TextView empty = new TextView(this);
-            empty.setText("Недавние файлы в Download не найдены.\nВыберите файл вручную или выдайте доступ к хранилищу.");
+            empty.setText(R.string.quick_empty);
             empty.setTextColor(textSecondary);
             empty.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
             empty.setPadding(dp(14), dp(14), dp(14), dp(14));
@@ -148,7 +148,7 @@ public class QuickRecentActivity extends Activity {
                 row.addView(info, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
                 TextView go = new TextView(this);
-                go.setText("Установить ›");
+                go.setText(R.string.quick_install_go);
                 go.setTextColor(accentColor);
                 go.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
                 go.setTypeface(Typeface.DEFAULT_BOLD);
@@ -177,7 +177,7 @@ public class QuickRecentActivity extends Activity {
         btnLp.topMargin = dp(14);
 
         Button closeBtn = new Button(this);
-        closeBtn.setText("Закрыть");
+        closeBtn.setText(R.string.btn_close);
         closeBtn.setAllCaps(false);
         closeBtn.setTextColor(textPrimary);
         closeBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
@@ -192,7 +192,7 @@ public class QuickRecentActivity extends Activity {
         btnRow.addView(gap, new LinearLayout.LayoutParams(dp(10), 1));
 
         Button pickBtn = new Button(this);
-        pickBtn.setText("Выбрать файл...");
+        pickBtn.setText(R.string.quick_pick_file);
         pickBtn.setAllCaps(false);
         pickBtn.setTextColor(Color.WHITE);
         pickBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
@@ -288,11 +288,11 @@ public class QuickRecentActivity extends Activity {
                 || low.endsWith(".7z");
     }
 
-    private static String formatSize(long bytes) {
+    private String formatSize(long bytes) {
         if (bytes < 1024 * 1024) {
-            return String.format(Locale.US, "%.1f КБ", bytes / 1024.0);
+            return getString(R.string.unit_kb, bytes / 1024.0);
         }
-        return String.format(Locale.US, "%.1f МБ", bytes / (1024.0 * 1024.0));
+        return getString(R.string.unit_mb, bytes / (1024.0 * 1024.0));
     }
 
     private int dp(int v) {

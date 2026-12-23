@@ -22,7 +22,7 @@ public class SpoofToggleTileService extends TileService {
         syncTile();
         Toast.makeText(
                 this,
-                next ? ("Спуф включён: " + PrefsHelper.getSpoofPackage(this)) : "Спуф источника выключен",
+                next ? getString(R.string.tile_spoof_enabled_toast, PrefsHelper.getSpoofPackage(this)) : getString(R.string.tile_spoof_disabled_toast),
                 Toast.LENGTH_SHORT
         ).show();
     }
@@ -32,9 +32,9 @@ public class SpoofToggleTileService extends TileService {
         if (tile == null) return;
         boolean enabled = PrefsHelper.isSpoofEnabled(this);
         tile.setState(enabled ? Tile.STATE_ACTIVE : Tile.STATE_INACTIVE);
-        tile.setLabel("Спуф Play Store");
+        tile.setLabel(getString(R.string.tile_spoof_toggle));
         if (Build.VERSION.SDK_INT >= 29) {
-            tile.setSubtitle(enabled ? PrefsHelper.getSpoofPackage(this) : "Выкл");
+            tile.setSubtitle(enabled ? PrefsHelper.getSpoofPackage(this) : getString(R.string.tile_spoof_off));
         }
         tile.updateTile();
     }

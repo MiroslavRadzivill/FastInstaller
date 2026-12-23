@@ -17,6 +17,7 @@
         android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"
         android:hasCode="true"
+        android:supportsRtl="true"
         android:extractNativeLibs="true"
         android:theme="@android:style/Theme.DeviceDefault.DayNight">
 
@@ -33,7 +34,7 @@
             android:name=".QuickInstallTileService"
             android:exported="true"
             android:icon="@drawable/ic_qs_install"
-            android:label="Быстрый APK"
+            android:label="@string/tile_quick_install"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
@@ -44,7 +45,7 @@
             android:name=".SpoofToggleTileService"
             android:exported="true"
             android:icon="@drawable/ic_qs_spoof"
-            android:label="Спуф Play Store"
+            android:label="@string/tile_spoof_toggle"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />

@@ -27,20 +27,20 @@ public class InstallActionReceiver extends BroadcastReceiver {
         }
 
         if (path == null || path.isEmpty()) {
-            Toast.makeText(context, "Файл уже недоступен", Toast.LENGTH_SHORT).show();
+            Toast.makeText(context, R.string.action_file_unavailable, Toast.LENGTH_SHORT).show();
             return;
         }
 
         File file = new File(path);
         if (!file.exists()) {
-            Toast.makeText(context, "Файл уже удалён", Toast.LENGTH_SHORT).show();
+            Toast.makeText(context, R.string.action_file_already_deleted, Toast.LENGTH_SHORT).show();
             return;
         }
 
         if (file.delete()) {
-            Toast.makeText(context, "Удалён: " + file.getName(), Toast.LENGTH_SHORT).show();
+            Toast.makeText(context, context.getString(R.string.action_file_deleted, file.getName()), Toast.LENGTH_SHORT).show();
         } else {
-            Toast.makeText(context, "Не удалось удалить файл", Toast.LENGTH_SHORT).show();
+            Toast.makeText(context, R.string.action_file_delete_failed, Toast.LENGTH_SHORT).show();
         }
     }
 }

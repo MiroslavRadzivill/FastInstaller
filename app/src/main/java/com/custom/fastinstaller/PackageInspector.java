@@ -41,6 +41,16 @@ import java.util.zip.ZipFile;
 
 public final class PackageInspector {
 
+    private static volatile Context sCtx;
+
+    private static String tr(int resId) {
+        return sCtx != null ? sCtx.getString(resId) : "";
+    }
+
+    private static String tr(int resId, Object... args) {
+        return sCtx != null ? sCtx.getString(resId, args) : "";
+    }
+
     public enum InstallState {
         NEW, UPDATE, DOWNGRADE, REINSTALL
     }
@@ -106,6 +116,7 @@ public final class PackageInspector {
     private PackageInspector() {}
 
     public static ParsedPackage inspect(Context context, Uri uri) throws Exception {
+        if (context != null) sCtx = context.getApplicationContext();
         ParsedPackage result = new ParsedPackage();
         String fileName = resolveFileName(context, uri);
         result.displayFileName = fileName;
@@ -122,7 +133,7 @@ public final class PackageInspector {
             workingFile = new File(tmpDir, "pkg_" + System.currentTimeMillis() + "_" + sanitizeName(fileName));
             try (InputStream in = context.getContentResolver().openInputStream(uri);
                  FileOutputStream out = new FileOutputStream(workingFile)) {
-                if (in == null) throw new IllegalStateException("Не удалось открыть файл");
+                if (in == null) throw new IllegalStateException(tr(R.string.err_open_file));
                 byte[] buf = new byte[65536];
                 int n;
                 while ((n = in.read(buf)) > 0) {
@@ -226,7 +237,7 @@ public final class PackageInspector {
                     return result;
                 }
             } else {
-                throw new IllegalStateException("Внутри архива не найдено ни одного .apk файла");
+                throw new IllegalStateException(tr(R.string.err_no_apk_in_archive));
             }
         }
 
@@ -292,7 +303,7 @@ public final class PackageInspector {
                     }
                 }
                 if (allApks.isEmpty()) {
-                    throw new IllegalStateException("Внутри архива не найдено ни одного .apk файла");
+                    throw new IllegalStateException(tr(R.string.err_no_apk_in_archive));
                 }
                 List<ZipEntry> selected = filterSplitsForDevice(allApks);
                 boolean isRealSplit = selected.size() == 1 || hasAnySplitZipEntry(selected);
@@ -349,6 +360,7 @@ public final class PackageInspector {
     }
 
     public static ParsedPackage inspectSession(Context context, int sessionId) throws Exception {
+        if (context != null) sCtx = context.getApplicationContext();
         ParsedPackage result = new ParsedPackage();
         result.isSessionArchive = true;
         result.sessionId = sessionId;
@@ -365,7 +377,7 @@ public final class PackageInspector {
 
         File[] files = tmpDir.listFiles((dir, name) -> name.toLowerCase(Locale.ROOT).endsWith(".apk"));
         if (files == null || files.length == 0) {
-            throw new IllegalStateException("Не удалось прочитать сессию установки (" + exit + "). Проверьте Root-права.");
+            throw new IllegalStateException(tr(R.string.err_read_session, exit));
         }
 
         File baseApk = files[0];
@@ -423,7 +435,7 @@ public final class PackageInspector {
         } else {
             result.unsigned = true;
             if (!parseUnsignedManifestFallback(apkToParse, result)) {
-                throw new IllegalStateException("Не удалось прочитать манифест APK (" + result.format + ": " + result.displayFileName + ")");
+                throw new IllegalStateException(tr(R.string.err_read_manifest, result.format, result.displayFileName));
             }
         }
 
@@ -520,20 +532,20 @@ public final class PackageInspector {
     }
 
     private static String friendlyPermissionLabel(String p) {
-        if ("android.permission.SYSTEM_ALERT_WINDOW".equals(p)) return "Поверх окон";
-        if ("android.permission.REQUEST_INSTALL_PACKAGES".equals(p)) return "Установка APK";
-        if ("android.permission.MANAGE_EXTERNAL_STORAGE".equals(p)) return "Все файлы";
-        if ("android.permission.BIND_ACCESSIBILITY_SERVICE".equals(p)) return "Спец. возможности";
-        if ("android.permission.READ_SMS".equals(p) || "android.permission.RECEIVE_SMS".equals(p)) return "Чтение SMS";
-        if ("android.permission.ACCESS_BACKGROUND_LOCATION".equals(p)) return "Фоновая гео";
-        if ("android.permission.ACCESS_FINE_LOCATION".equals(p) || "android.permission.ACCESS_COARSE_LOCATION".equals(p)) return "Геолокация";
-        if ("android.permission.RECORD_AUDIO".equals(p)) return "Микрофон";
-        if ("android.permission.CAMERA".equals(p)) return "Камера";
-        if ("android.permission.READ_CONTACTS".equals(p) || "android.permission.WRITE_CONTACTS".equals(p)) return "Контакты";
-        if ("android.permission.READ_CALL_LOG".equals(p) || "android.permission.READ_PHONE_STATE".equals(p)) return "Телефон/звонки";
-        if ("android.permission.POST_NOTIFICATIONS".equals(p)) return "Уведомления";
-        if ("android.permission.FOREGROUND_SERVICE".equals(p)) return "Фоновый сервис";
-        if ("android.permission.USE_BIOMETRIC".equals(p) || "android.permission.USE_FINGERPRINT".equals(p)) return "Биометрия";
+        if ("android.permission.SYSTEM_ALERT_WINDOW".equals(p)) return tr(R.string.perm_overlay);
+        if ("android.permission.REQUEST_INSTALL_PACKAGES".equals(p)) return tr(R.string.perm_install_apk);
+        if ("android.permission.MANAGE_EXTERNAL_STORAGE".equals(p)) return tr(R.string.perm_all_files);
+        if ("android.permission.BIND_ACCESSIBILITY_SERVICE".equals(p)) return tr(R.string.perm_a11y);
+        if ("android.permission.READ_SMS".equals(p) || "android.permission.RECEIVE_SMS".equals(p)) return tr(R.string.perm_sms);
+        if ("android.permission.ACCESS_BACKGROUND_LOCATION".equals(p)) return tr(R.string.perm_bg_loc);
+        if ("android.permission.ACCESS_FINE_LOCATION".equals(p) || "android.permission.ACCESS_COARSE_LOCATION".equals(p)) return tr(R.string.perm_loc);
+        if ("android.permission.RECORD_AUDIO".equals(p)) return tr(R.string.perm_mic);
+        if ("android.permission.CAMERA".equals(p)) return tr(R.string.perm_camera);
+        if ("android.permission.READ_CONTACTS".equals(p) || "android.permission.WRITE_CONTACTS".equals(p)) return tr(R.string.perm_contacts);
+        if ("android.permission.READ_CALL_LOG".equals(p) || "android.permission.READ_PHONE_STATE".equals(p)) return tr(R.string.perm_phone);
+        if ("android.permission.POST_NOTIFICATIONS".equals(p)) return tr(R.string.perm_notifications);
+        if ("android.permission.FOREGROUND_SERVICE".equals(p)) return tr(R.string.perm_fgs);
+        if ("android.permission.USE_BIOMETRIC".equals(p) || "android.permission.USE_FINGERPRINT".equals(p)) return tr(R.string.perm_biometric);
         return null;
     }
 
@@ -993,9 +1005,9 @@ public final class PackageInspector {
         if (exit != 0 || !extracted.exists()) {
             String msg = err.toString();
             if (msg.contains("Wrong password") || msg.contains("Encrypted")) {
-                throw new IllegalStateException("Архив защищён паролем — распакуйте его вручную");
+                throw new IllegalStateException(tr(R.string.err_archive_password));
             }
-            throw new IllegalStateException("Ошибка извлечения APK из архива (код " + exit + ")");
+            throw new IllegalStateException(tr(R.string.err_archive_extract_apk, exit));
         }
         return extracted;
     }
@@ -1075,14 +1087,14 @@ public final class PackageInspector {
         if (archiveInfo != null && archiveInfo.requestedPermissions != null) {
             LinkedHashSet<String> perms = new LinkedHashSet<>();
             for (String p : archiveInfo.requestedPermissions) {
-                if ("android.permission.SYSTEM_ALERT_WINDOW".equals(p)) perms.add("Поверх окон");
-                else if ("android.permission.REQUEST_INSTALL_PACKAGES".equals(p)) perms.add("Установка APK");
-                else if ("android.permission.MANAGE_EXTERNAL_STORAGE".equals(p)) perms.add("Все файлы");
-                else if ("android.permission.BIND_ACCESSIBILITY_SERVICE".equals(p)) perms.add("Спец. возможности");
-                else if ("android.permission.READ_SMS".equals(p) || "android.permission.RECEIVE_SMS".equals(p)) perms.add("Чтение SMS");
-                else if ("android.permission.ACCESS_BACKGROUND_LOCATION".equals(p)) perms.add("Фоновая гео");
-                else if ("android.permission.RECORD_AUDIO".equals(p)) perms.add("Микрофон");
-                else if ("android.permission.CAMERA".equals(p)) perms.add("Камера");
+                if ("android.permission.SYSTEM_ALERT_WINDOW".equals(p)) perms.add(tr(R.string.perm_overlay));
+                else if ("android.permission.REQUEST_INSTALL_PACKAGES".equals(p)) perms.add(tr(R.string.perm_install_apk));
+                else if ("android.permission.MANAGE_EXTERNAL_STORAGE".equals(p)) perms.add(tr(R.string.perm_all_files));
+                else if ("android.permission.BIND_ACCESSIBILITY_SERVICE".equals(p)) perms.add(tr(R.string.perm_a11y));
+                else if ("android.permission.READ_SMS".equals(p) || "android.permission.RECEIVE_SMS".equals(p)) perms.add(tr(R.string.perm_sms));
+                else if ("android.permission.ACCESS_BACKGROUND_LOCATION".equals(p)) perms.add(tr(R.string.perm_bg_loc));
+                else if ("android.permission.RECORD_AUDIO".equals(p)) perms.add(tr(R.string.perm_mic));
+                else if ("android.permission.CAMERA".equals(p)) perms.add(tr(R.string.perm_camera));
             }
             result.dangerousPerms.addAll(perms);
         }
@@ -1098,7 +1110,7 @@ public final class PackageInspector {
                 }
             }
             if (!anySupported) {
-                warn.append("Несовместимый ABI (").append(String.join(", ", abis)).append(")");
+                warn.append(tr(R.string.warn_bad_abi, String.join(", ", abis)));
             }
         }
         try {
@@ -1106,7 +1118,7 @@ public final class PackageInspector {
             long avail = stat.getAvailableBytes();
             if (result.totalSizeBytes > 0 && avail < result.totalSizeBytes * 2L) {
                 if (warn.length() > 0) warn.append(" • ");
-                warn.append(String.format(Locale.US, "Мало памяти (%.0f МБ свободно)", avail / (1024.0 * 1024.0)));
+                warn.append(tr(R.string.warn_low_storage, avail / (1024.0 * 1024.0)));
             }
         } catch (Throwable ignored) {}
         if (warn.length() > 0) {
@@ -1118,7 +1130,7 @@ public final class PackageInspector {
         String nativeDir = context.getApplicationInfo().nativeLibraryDir;
         File bin = new File(nativeDir, "lib7zz.so");
         if (!bin.exists()) {
-            throw new IllegalStateException("Распаковщик lib7zz.so не найден в системе");
+            throw new IllegalStateException(tr(R.string.err_no_7zz));
         }
         ProcessBuilder pb = new ProcessBuilder(
                 bin.getAbsolutePath(),
@@ -1141,12 +1153,12 @@ public final class PackageInspector {
         if (exit != 0) {
             String msg = out.toString();
             if (msg.contains("Wrong password") || msg.contains("Encrypted")) {
-                throw new IllegalStateException("Архив защищён паролем — распакуйте его вручную");
+                throw new IllegalStateException(tr(R.string.err_archive_password));
             }
             if (msg.contains("Cannot open") || msg.contains("Unexpected end of archive")) {
-                throw new IllegalStateException("Архив повреждён или неполный (возможно, это часть многотомного RAR)");
+                throw new IllegalStateException(tr(R.string.err_archive_corrupt));
             }
-            throw new IllegalStateException("Ошибка распаковки архива (код " + exit + ")");
+            throw new IllegalStateException(tr(R.string.err_archive_extract, exit));
         }
     }
 

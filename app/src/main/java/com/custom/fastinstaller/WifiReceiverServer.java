@@ -147,7 +147,7 @@ public final class WifiReceiverServer {
                 if (!tmpDir.exists()) tmpDir.mkdirs();
                 File outFile = new File(tmpDir, "wifi_" + System.currentTimeMillis() + "_" + safe);
 
-                listener.onStatus("Приём: " + fileName + "...");
+                listener.onStatus(appContext.getString(R.string.wifi_status_receiving, fileName));
                 long remaining = contentLength;
                 try (FileOutputStream fos = new FileOutputStream(outFile)) {
                     byte[] buf = new byte[65536];
@@ -161,13 +161,13 @@ public final class WifiReceiverServer {
                 }
 
                 sendText(out, "200 OK", "application/json; charset=utf-8", "{\"ok\":true}");
-                listener.onStatus("Получен: " + fileName);
+                listener.onStatus(appContext.getString(R.string.wifi_status_received, fileName));
                 listener.onFileReceived(outFile);
             } else {
                 sendText(out, "200 OK", "text/html; charset=utf-8", buildUploadHtml());
             }
         } catch (Throwable t) {
-            listener.onStatus("Ошибка передачи: " + t.getMessage());
+            listener.onStatus(appContext.getString(R.string.wifi_status_error, t.getMessage()));
         }
     }
 
@@ -201,10 +201,12 @@ public final class WifiReceiverServer {
         out.flush();
     }
 
-    private static String buildUploadHtml() {
-        return "<!DOCTYPE html><html lang='ru'><head><meta charset='utf-8'>"
+    private String buildUploadHtml() {
+        java.util.Locale loc = appContext.getResources().getConfiguration().getLocales().get(0);
+        String dir = android.text.TextUtils.getLayoutDirectionFromLocale(loc) == android.view.View.LAYOUT_DIRECTION_RTL ? "rtl" : "ltr";
+        return "<!DOCTYPE html><html lang='" + loc.getLanguage() + "' dir='" + dir + "'><head><meta charset='utf-8'>"
                 + "<meta name='viewport' content='width=device-width,initial-scale=1'>"
-                + "<title>Быстрый установщик — Wi-Fi</title>"
+                + "<title>" + appContext.getString(R.string.wifi_web_title) + "</title>"
                 + "<style>"
                 + "body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;"
                 + "background:#0b1020;color:#eef2ff;font-family:system-ui,-apple-system,sans-serif;padding:20px}"
@@ -216,11 +218,11 @@ public final class WifiReceiverServer {
                 + "font-size:15px;font-weight:600;cursor:pointer;width:100%}"
                 + "#st{margin-top:14px;font-size:13px;color:#a5b4fc}"
                 + "</style></head><body><div class='card'>"
-                + "<h2>Быстрый установщик</h2>"
-                + "<p>Перетащите APK / APKS / APKM / XAPK / ZIP / RAR / 7z</p>"
-                + "<div class='drop' id='drop'>Нажмите или перетащите файл сюда</div>"
+                + "<h2>" + appContext.getString(R.string.wifi_web_heading) + "</h2>"
+                + "<p>" + appContext.getString(R.string.wifi_web_desc) + "</p>"
+                + "<div class='drop' id='drop'>" + appContext.getString(R.string.wifi_web_drop) + "</div>"
                 + "<input type='file' id='fi' hidden>"
-                + "<div id='st'>Готов к приёму</div></div>"
+                + "<div id='st'>" + appContext.getString(R.string.wifi_web_ready) + "</div></div>"
                 + "<script>"
                 + "const d=document.getElementById('drop'),fi=document.getElementById('fi'),st=document.getElementById('st');"
                 + "d.onclick=()=>fi.click();"
@@ -229,9 +231,9 @@ public final class WifiReceiverServer {
                 + "fi.onchange=()=>{if(fi.files[0])send(fi.files[0])};"
                 + "function send(f){"
                 + "const x=new XMLHttpRequest();x.open('POST','/upload?name='+encodeURIComponent(f.name));"
-                + "x.upload.onprogress=e=>{if(e.lengthComputable)st.textContent='Загрузка: '+Math.round(e.loaded*100/e.total)+'%';};"
-                + "x.onload=()=>{st.textContent='Отправлено на телефон! Подтвердите установку в окне.';};"
-                + "x.onerror=()=>{st.textContent='Ошибка отправки';};"
+                + "x.upload.onprogress=e=>{if(e.lengthComputable)st.textContent='" + appContext.getString(R.string.wifi_web_uploading).replace("'", "\\'") + "'+Math.round(e.loaded*100/e.total)+'%';};"
+                + "x.onload=()=>{st.textContent='" + appContext.getString(R.string.wifi_web_sent).replace("'", "\\'") + "';};"
+                + "x.onerror=()=>{st.textContent='" + appContext.getString(R.string.wifi_web_err).replace("'", "\\'") + "';};"
                 + "x.send(f);}"
                 + "</script></body></html>";
     }

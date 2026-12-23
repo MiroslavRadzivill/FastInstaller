@@ -197,7 +197,7 @@ public class InstallActivity extends Activity {
         ProgressBar spinner = new ProgressBar(this);
         loadingBox.addView(spinner);
         TextView loadingTv = new TextView(this);
-        loadingTv.setText("Чтение пакета...");
+        loadingTv.setText(R.string.inst_loading);
         loadingTv.setTextColor(textPrimary);
         loadingTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         loadingTv.setPadding(dp(14), 0, 0, 0);
@@ -218,7 +218,7 @@ public class InstallActivity extends Activity {
 
         // 1-tap `pm uninstall -k` + reinstall button shown on signature conflict
         uninstallReinstallBtn = new Button(this);
-        uninstallReinstallBtn.setText("Удалить с сохранением данных (-k) и установить");
+        uninstallReinstallBtn.setText(R.string.inst_uninstall_reinstall);
         uninstallReinstallBtn.setAllCaps(false);
         uninstallReinstallBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         uninstallReinstallBtn.setTypeface(Typeface.DEFAULT_BOLD);
@@ -355,7 +355,7 @@ public class InstallActivity extends Activity {
         optionsToggleRow.setPadding(0, dp(2), 0, dp(4));
 
         optionsArrowView = new TextView(this);
-        optionsArrowView.setText("Параметры ▾");
+        optionsArrowView.setText(R.string.inst_options_show);
         optionsArrowView.setTextColor(accentColor);
         optionsArrowView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         optionsArrowView.setTypeface(Typeface.DEFAULT_BOLD);
@@ -374,34 +374,34 @@ public class InstallActivity extends Activity {
         spoofSwitch = createNativeSwitch(PrefsHelper.isSpoofPlayStore(this));
         String activeSpoofPkg = PrefsHelper.getSpoofPackage(this);
         String spoofLabel = PrefsHelper.DEFAULT_SPOOF_PACKAGE.equals(activeSpoofPkg)
-                ? "Источник: Google Play"
-                : ("Источник: " + activeSpoofPkg);
+                ? getString(R.string.inst_source_play)
+                : getString(R.string.toast_source_fmt, activeSpoofPkg);
         optsCard.addView(makeSwitchRow(spoofLabel, spoofSwitch));
 
         downgradeSwitch = createNativeSwitch(PrefsHelper.isAllowDowngrade(this));
-        optsCard.addView(makeSwitchRow("Разрешить откат версии", downgradeSwitch));
+        optsCard.addView(makeSwitchRow(getString(R.string.pref_downgrade_title), downgradeSwitch));
 
         grantPermsSwitch = createNativeSwitch(PrefsHelper.isGrantPermissions(this));
-        optsCard.addView(makeSwitchRow("Выдать все разрешения", grantPermsSwitch));
+        optsCard.addView(makeSwitchRow(getString(R.string.pref_grant_title), grantPermsSwitch));
 
         testOnlySwitch = createNativeSwitch(PrefsHelper.isTestOnly(this));
         optsCard.addView(makeSwitchRow("Test-only APK (-t)", testOnlySwitch));
 
         dontKillSwitch = createNativeSwitch(PrefsHelper.isDontKill(this));
-        optsCard.addView(makeSwitchRow("Не убивать процесс (--dont-kill)", dontKillSwitch));
+        optsCard.addView(makeSwitchRow(getString(R.string.pref_dont_kill_title), dontKillSwitch));
 
         deleteSwitch = createNativeSwitch(PrefsHelper.isDeleteAfter(this));
-        deleteRow = makeSwitchRow("Удалить файл после установки", deleteSwitch);
+        deleteRow = makeSwitchRow(getString(R.string.pref_delete_title), deleteSwitch);
         optsCard.addView(deleteRow);
 
         backupSwitch = createNativeSwitch(PrefsHelper.isBackupBeforeUpdate(this));
-        backupRow = makeSwitchRow("Бэкап перед обновлением", backupSwitch);
+        backupRow = makeSwitchRow(getString(R.string.pref_backup_title), backupSwitch);
         optsCard.addView(backupRow);
 
         dexoptSwitch = createNativeSwitch(PrefsHelper.isDexoptEnabled(this));
         String dexMode = PrefsHelper.getDexoptMode(this);
         optsCard.addView(makeSwitchRow(
-                "off".equals(dexMode) ? "Оптимизация dex2oat (speed-profile)" : ("Оптимизация dex2oat (" + dexMode + ")"),
+                "off".equals(dexMode) ? getString(R.string.inst_opt_dex_default) : getString(R.string.inst_opt_dex_mode, dexMode),
                 dexoptSwitch));
 
         optsCard.addView(makeSeparator(6, 6));
@@ -444,7 +444,7 @@ public class InstallActivity extends Activity {
         btnRowLp.topMargin = dp(14);
 
         cancelBtn = new Button(this);
-        cancelBtn.setText("Отмена");
+        cancelBtn.setText(R.string.btn_cancel);
         cancelBtn.setAllCaps(false);
         cancelBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         cancelBtn.setTypeface(Typeface.DEFAULT_BOLD);
@@ -459,7 +459,7 @@ public class InstallActivity extends Activity {
         buttonRow.addView(spacer, new LinearLayout.LayoutParams(dp(10), 1));
 
         actionBtn = new Button(this);
-        actionBtn.setText("Установить");
+        actionBtn.setText(R.string.btn_install);
         actionBtn.setAllCaps(false);
         actionBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         actionBtn.setTextColor(Color.WHITE);
@@ -519,7 +519,7 @@ public class InstallActivity extends Activity {
         beginSmoothSheetTransition();
         optionsExpanded = !optionsExpanded;
         optsCard.setVisibility(optionsExpanded ? View.VISIBLE : View.GONE);
-        optionsArrowView.setText(optionsExpanded ? "Скрыть ▴" : "Параметры ▾");
+        optionsArrowView.setText(optionsExpanded ? R.string.inst_options_hide : R.string.inst_options_show);
         if (!optionsExpanded && scrollView != null) {
             scrollView.scrollTo(0, 0);
         }
@@ -543,7 +543,7 @@ public class InstallActivity extends Activity {
 
     private void handleIntent(Intent intent) {
         if (intent == null) {
-            showError("Файл не передан");
+            showError(getString(R.string.inst_no_file));
             return;
         }
         if (parsedPkg != null) {
@@ -579,7 +579,7 @@ public class InstallActivity extends Activity {
             uri = intent.getClipData().getItemAt(0).getUri();
         }
         if (sessionId == -1 && uri == null) {
-            showError("Файл не передан");
+            showError(getString(R.string.inst_no_file));
             return;
         }
         final Uri targetUri = uri;
@@ -592,7 +592,7 @@ public class InstallActivity extends Activity {
         actionBtn.setVisibility(View.VISIBLE);
         actionBtn.setEnabled(false);
         cancelBtn.setEnabled(true);
-        cancelBtn.setText("Отмена");
+        cancelBtn.setText(R.string.btn_cancel);
         setSwitchesEnabled(true);
         permsDiffExpanded = false;
         isInstalling = false;
@@ -606,7 +606,7 @@ public class InstallActivity extends Activity {
                         : PackageInspector.inspect(this, targetUri);
                 mainHandler.post(() -> bindPackage(pkg));
             } catch (Throwable t) {
-                mainHandler.post(() -> showError("Ошибка чтения файла: " + t.getMessage()));
+                mainHandler.post(() -> showError(getString(R.string.inst_read_error, t.getMessage())));
             }
         });
     }
@@ -627,7 +627,7 @@ public class InstallActivity extends Activity {
         loadingBox.setVisibility(View.GONE);
         contentBox.setVisibility(View.VISIBLE);
         actionBtn.setEnabled(true);
-        actionBtn.setText("Установить");
+        actionBtn.setText(R.string.btn_install);
 
         if (pkg.icon != null) {
             iconView.setImageDrawable(pkg.icon);
@@ -645,34 +645,34 @@ public class InstallActivity extends Activity {
         int stateColor = 0;
         switch (pkg.installState) {
             case UPDATE:
-                stateLabel = "↑ Обновление";
+                stateLabel = getString(R.string.inst_state_update);
                 stateColor = Color.parseColor("#22C55E");
-                actionBtn.setText("Обновить");
+                actionBtn.setText(R.string.btn_update);
                 break;
             case DOWNGRADE:
-                stateLabel = "↓ Откат";
+                stateLabel = getString(R.string.inst_state_downgrade);
                 stateColor = Color.parseColor("#EF4444");
-                actionBtn.setText("Установить");
+                actionBtn.setText(R.string.btn_install);
                 break;
             case REINSTALL: {
                 int vCmp = compareVersionNames(pkg.versionName, pkg.installedVersionName);
                 if (vCmp > 0) {
-                    stateLabel = "↑ Обновление";
+                    stateLabel = getString(R.string.inst_state_update);
                     stateColor = Color.parseColor("#22C55E");
-                    actionBtn.setText("Обновить");
+                    actionBtn.setText(R.string.btn_update);
                 } else if (vCmp < 0) {
-                    stateLabel = "↓ Откат";
+                    stateLabel = getString(R.string.inst_state_downgrade);
                     stateColor = Color.parseColor("#EF4444");
-                    actionBtn.setText("Установить");
+                    actionBtn.setText(R.string.btn_install);
                 } else {
-                    stateLabel = "Та же версия";
-                    actionBtn.setText("Установить");
+                    stateLabel = getString(R.string.inst_state_same);
+                    actionBtn.setText(R.string.btn_install);
                 }
                 break;
             }
             default:
-                stateLabel = "Новая";
-                actionBtn.setText("Установить");
+                stateLabel = getString(R.string.inst_state_new);
+                actionBtn.setText(R.string.btn_install);
                 break;
         }
 
@@ -681,10 +681,10 @@ public class InstallActivity extends Activity {
         String obbStr = obbCount > 0 ? "  •  OBB (" + obbCount + ")" : "";
         int splitCount = pkg.isSessionArchive ? pkg.sessionSplitFiles.size() : pkg.splitEntries.size();
         String fmtStr = pkg.format + (pkg.isSplitArchive && splitCount > 0 ? " (" + splitCount + ")" : "");
-        String queueStr = queueCount > 1 ? ("  •  Очередь: " + queueCount + " APK") : "";
+        String queueStr = queueCount > 1 ? getString(R.string.inst_queue_tag, queueCount) : "";
         String metaLine = fmtStr + "  •  " + formatSize(pkg.totalSizeBytes) + obbStr + queueStr;
         String fullSummary = isExisting
-                ? (stateLabel + "  •  " + metaLine + "\nБыло: " + oldVer + " → Станет: " + newVer)
+                ? (stateLabel + "  •  " + metaLine + "\n" + getString(R.string.inst_ver_change, oldVer, newVer))
                 : (stateLabel + "  •  " + newVer + "\n" + metaLine);
         SpannableStringBuilder summary = new SpannableStringBuilder(fullSummary);
         if (stateColor != 0) {
@@ -692,7 +692,7 @@ public class InstallActivity extends Activity {
         }
         summaryLineView.setText(summary);
         if (queueCount > 1) {
-            actionBtn.setText("Установить все (" + queueCount + ")");
+            actionBtn.setText(getString(R.string.inst_install_all, queueCount));
         }
 
         // Pre-Install Diff Block
@@ -710,7 +710,7 @@ public class InstallActivity extends Activity {
                 sdkLine.append(" • ").append(String.join(", ", pkg.apkAbis));
             }
             if (pkg.incomingPermsCount > 0) {
-                sdkLine.append(" • Прав: ").append(pkg.incomingPermsCount);
+                sdkLine.append(getString(R.string.inst_perms_count, pkg.incomingPermsCount));
             }
         }
         sdkDiffView.setText(sdkLine.toString());
@@ -720,18 +720,18 @@ public class InstallActivity extends Activity {
             signWarnView.setVisibility(View.VISIBLE);
             signWarnView.setTextColor(Color.parseColor(isDark ? "#FFD60A" : "#B25000"));
             signWarnView.setText(isExisting
-                    ? "⚠ Подпись отсутствует — отличается (нужен CorePatch или -k)"
-                    : "⚠ APK не подписан (нужен CorePatch)");
+                    ? getString(R.string.inst_sig_missing_diff)
+                    : getString(R.string.inst_sig_missing));
         } else if (isExisting && pkg.signatureKnown && !pkg.signatureMatches) {
             signWarnView.setVisibility(View.VISIBLE);
             signWarnView.setTextColor(Color.parseColor(isDark ? "#FF6961" : "#D70015"));
             String oldSha = pkg.installedCertSha256 != null ? pkg.installedCertSha256 : "?";
             String newSha = pkg.certSha256 != null ? pkg.certSha256 : "?";
-            signWarnView.setText("⚠ Подпись отличается: " + oldSha + " → " + newSha);
+            signWarnView.setText(getString(R.string.inst_sig_diff, oldSha, newSha));
         } else if (isExisting && pkg.signatureKnown && pkg.signatureMatches) {
             signWarnView.setVisibility(View.VISIBLE);
             signWarnView.setTextColor(GlassUi.success(isDark));
-            signWarnView.setText("✓ Подпись совпадает" + (pkg.certSha256 != null ? (" • " + pkg.certSha256) : ""));
+            signWarnView.setText(getString(R.string.inst_sig_match) + (pkg.certSha256 != null ? (" • " + pkg.certSha256) : ""));
         } else {
             signWarnView.setVisibility(View.GONE);
         }
@@ -742,11 +742,11 @@ public class InstallActivity extends Activity {
             permDiffToggleView.setVisibility(View.VISIBLE);
             StringBuilder pt = new StringBuilder();
             if (!pkg.addedPermissions.isEmpty()) {
-                pt.append("+").append(pkg.addedPermissions.size()).append(" новых разрешений");
+                pt.append(getString(R.string.inst_perms_added, pkg.addedPermissions.size()));
             }
             if (pkg.removedPermissionsCount > 0) {
                 if (pt.length() > 0) pt.append(" • ");
-                pt.append("-").append(pkg.removedPermissionsCount).append(" убрано");
+                pt.append(getString(R.string.inst_perms_removed, pkg.removedPermissionsCount));
             }
             if (!pkg.addedPermissions.isEmpty()) {
                 pt.append(" ▾");
@@ -757,7 +757,7 @@ public class InstallActivity extends Activity {
                     plist.append("+ ").append(pkg.addedPermissions.get(i));
                 }
                 if (pkg.addedPermissions.size() > limit) {
-                    plist.append("\n… и ещё ").append(pkg.addedPermissions.size() - limit);
+                    plist.append(getString(R.string.inst_and_more, pkg.addedPermissions.size() - limit));
                 }
                 permDiffListView.setText(plist.toString());
                 permDiffToggleView.setClickable(true);
@@ -769,7 +769,7 @@ public class InstallActivity extends Activity {
         } else if (!isExisting && !pkg.dangerousPerms.isEmpty()) {
             permDiffToggleView.setVisibility(View.VISIBLE);
             permDiffToggleView.setClickable(false);
-            permDiffToggleView.setText("Важные права: " + String.join(", ", pkg.dangerousPerms));
+            permDiffToggleView.setText(getString(R.string.inst_important_perms, String.join(", ", pkg.dangerousPerms)));
         } else {
             permDiffToggleView.setVisibility(View.GONE);
         }
@@ -787,17 +787,17 @@ public class InstallActivity extends Activity {
         String abiStr = pkg.apkAbis.isEmpty() ? "universal" : String.join(", ", pkg.apkAbis);
         det.append("ABI: ").append(abiStr).append("  •  SDK: ").append(pkg.minSdk).append("–").append(pkg.targetSdk);
         if (pkg.unsigned) {
-            det.append("\nПодпись: отсутствует");
+            det.append(getString(R.string.inst_det_sig_missing));
         } else if (isExisting && pkg.signatureKnown) {
-            det.append("\nПодпись: ").append(pkg.signatureMatches ? "совпадает" : "отличается");
+            det.append(getString(R.string.inst_det_sig_line, getString(pkg.signatureMatches ? R.string.inst_det_sig_match : R.string.inst_det_sig_diff)));
             if (pkg.certSha256 != null) {
                 det.append("  •  ").append(pkg.certSha256);
             }
         } else if (pkg.certSha256 != null) {
-            det.append("\nПодпись: ").append(pkg.certSha256);
+            det.append(getString(R.string.inst_det_sig_line, pkg.certSha256));
         }
         if (!pkg.dangerousPerms.isEmpty()) {
-            det.append("\nПрава: ").append(String.join(", ", pkg.dangerousPerms));
+            det.append(getString(R.string.inst_det_perms_line, String.join(", ", pkg.dangerousPerms)));
         }
         pkgDetailsView.setText(det.toString());
 
@@ -834,11 +834,11 @@ public class InstallActivity extends Activity {
         progressBox.setVisibility(View.VISIBLE);
         horizontalProgress.setProgress(0);
         progressText.setTextColor(textSecondary);
-        progressText.setText(uninstallKeepingData ? "Удаление старой версии (-k)..." : "Подготовка...");
+        progressText.setText(uninstallKeepingData ? R.string.inst_removing_old : R.string.notif_preparing);
         cancelBtn.setEnabled(true);
-        cancelBtn.setText("Свернуть");
+        cancelBtn.setText(R.string.btn_minimize);
         actionBtn.setEnabled(false);
-        actionBtn.setText("Установка...");
+        actionBtn.setText(R.string.inst_installing_btn);
         setSwitchesEnabled(false);
 
         RootInstaller.Options opts = new RootInstaller.Options();
@@ -874,7 +874,7 @@ public class InstallActivity extends Activity {
                 isInstalling = false;
                 isInstalled = true;
                 cancelBtn.setEnabled(true);
-                cancelBtn.setText("Готово");
+                cancelBtn.setText(R.string.btn_done);
                 progressText.setTextColor(GlassUi.success(isDark));
                 progressText.setText(message);
 
@@ -884,7 +884,7 @@ public class InstallActivity extends Activity {
                 if (launch != null) {
                     actionBtn.setVisibility(View.VISIBLE);
                     actionBtn.setEnabled(true);
-                    actionBtn.setText("Открыть");
+                    actionBtn.setText(R.string.btn_open);
                 } else {
                     actionBtn.setVisibility(View.GONE);
                 }
@@ -896,9 +896,9 @@ public class InstallActivity extends Activity {
                 isInstalling = false;
                 handedOffToService = false;
                 cancelBtn.setEnabled(true);
-                cancelBtn.setText("Закрыть");
+                cancelBtn.setText(R.string.btn_close);
                 actionBtn.setEnabled(true);
-                actionBtn.setText("Повторить");
+                actionBtn.setText(R.string.btn_retry);
                 setSwitchesEnabled(true);
                 progressBox.setVisibility(View.GONE);
                 showError(message);
@@ -913,7 +913,7 @@ public class InstallActivity extends Activity {
     private void showError(String msg) {
         loadingBox.setVisibility(View.GONE);
         errorBox.setVisibility(View.VISIBLE);
-        errorBox.setText(msg != null ? msg : "Неизвестная ошибка");
+        errorBox.setText(msg != null ? msg : getString(R.string.notif_unknown_error));
         boolean canUninstallRetry = parsedPkg != null
                 && parsedPkg.packageName != null
                 && !parsedPkg.packageName.isEmpty()
@@ -922,11 +922,11 @@ public class InstallActivity extends Activity {
         uninstallReinstallBtn.setVisibility(canUninstallRetry ? View.VISIBLE : View.GONE);
     }
 
-    private static String formatSize(long bytes) {
+    private String formatSize(long bytes) {
         if (bytes < 1024 * 1024) {
-            return String.format(Locale.US, "%.1f КБ", bytes / 1024.0);
+            return getString(R.string.unit_kb, bytes / 1024.0);
         }
-        return String.format(Locale.US, "%.1f МБ", bytes / (1024.0 * 1024.0));
+        return getString(R.string.unit_mb, bytes / (1024.0 * 1024.0));
     }
 
     private int dp(int v) {

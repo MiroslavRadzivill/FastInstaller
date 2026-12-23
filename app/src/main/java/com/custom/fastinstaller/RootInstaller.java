@@ -40,6 +40,20 @@ import java.util.zip.ZipOutputStream;
 
 public final class RootInstaller {
 
+    private static volatile Context sCtx;
+
+    private static String tr(int resId) {
+        return sCtx != null ? sCtx.getString(resId) : "";
+    }
+
+    private static String tr(int resId, Object... args) {
+        return sCtx != null ? sCtx.getString(resId, args) : "";
+    }
+
+    private static final class NoRootException extends IllegalStateException {
+        NoRootException(String msg) { super(msg); }
+    }
+
     public interface Callback {
         void onProgress(int percent, String stage);
     }
@@ -90,7 +104,7 @@ public final class RootInstaller {
                 } catch (Exception e) {
                     String msg = e.getMessage() != null ? e.getMessage() : "";
                     if (msg.contains("Permission denied") || msg.contains("error=13") || msg.contains("No such file")) {
-                        throw new IllegalStateException("Нет Root-доступа! Разрешите Root для «Быстрый установщик» в KernelSU / Magisk.");
+                        throw new NoRootException(tr(R.string.err_no_root));
                     }
                     throw e;
                 }
@@ -113,7 +127,7 @@ public final class RootInstaller {
 
         private static Process startShizukuShell() throws Exception {
             if (!isShizukuReady()) {
-                throw new IllegalStateException("Shizuku не запущен или не выдан доступ");
+                throw new IllegalStateException(tr(R.string.err_shizuku_not_ready));
             }
             IShizukuService svc = IShizukuService.Stub.asInterface(Shizuku.getBinder());
             IRemoteProcess rp = svc.newProcess(new String[]{"sh"}, null, null);
@@ -140,13 +154,13 @@ public final class RootInstaller {
                 int toRead = (int) Math.min(buf.length, remaining);
                 int n = in.read(buf, 0, toRead);
                 if (n <= 0) {
-                    throw new IllegalStateException("Неожиданный конец потока при чтении пакета");
+                    throw new IllegalStateException(tr(R.string.err_unexpected_eof));
                 }
                 os.write(buf, 0, n);
                 remaining -= n;
                 current += n;
                 int pct = (int) Math.min(90, 10 + ((alreadyWritten + current) * 80L / totalBytes));
-                callback.onProgress(pct, "Потоковая запись (" + pct + "%)...");
+                callback.onProgress(pct, tr(R.string.stage_streaming, pct));
             }
             os.write(("\necho " + SENTINEL + "$?\n").getBytes(StandardCharsets.UTF_8));
             os.flush();
@@ -175,7 +189,7 @@ public final class RootInstaller {
             int procExit = proc.waitFor();
             String out = sb.toString().trim();
             if (out.isEmpty()) {
-                throw new IllegalStateException("Root-доступ отклонён (код " + procExit + "). Проверьте права в KernelSU / Magisk.");
+                throw new NoRootException(tr(R.string.err_root_denied, procExit));
             }
             return new CommandResult(procExit, out);
         }
@@ -203,6 +217,7 @@ public final class RootInstaller {
     }
 
     public static void install(Context context, PackageInspector.ParsedPackage pkg, Options options, Callback callback) throws Exception {
+        if (context != null) sCtx = context.getApplicationContext();
         String backend = context != null ? PrefsHelper.getInstallBackend(context) : "auto";
         if ("system".equals(backend)) {
             installWithSystemSession(context, pkg, callback);
@@ -222,7 +237,7 @@ public final class RootInstaller {
             installViaShell(pkg, options, callback, false);
         } catch (IllegalStateException rootErr) {
             String msg = rootErr.getMessage() != null ? rootErr.getMessage() : "";
-            boolean noRoot = msg.contains("Нет Root-доступа") || msg.contains("Root-доступ отклонён");
+            boolean noRoot = rootErr instanceof NoRootException;
             if (!noRoot) throw rootErr;
             if (isShizukuReady()) {
                 installViaShell(pkg, options, callback, true);
@@ -237,15 +252,16 @@ public final class RootInstaller {
     }
 
     public static void uninstallKeepingData(Context context, String packageName, String targetUser, Callback callback) throws Exception {
+        if (context != null) sCtx = context.getApplicationContext();
         if (packageName == null || !packageName.matches("[a-zA-Z0-9._]+")) {
-            throw new IllegalArgumentException("Некорректное имя пакета");
+            throw new IllegalArgumentException(tr(R.string.err_bad_pkg));
         }
         String backend = context != null ? PrefsHelper.getInstallBackend(context) : "auto";
         if ("system".equals(backend)) {
-            throw new IllegalStateException("Для удаления с сохранением данных (-k) нужен Root или Shizuku.");
+            throw new IllegalStateException(tr(R.string.err_k_needs_root));
         }
         if (callback != null) {
-            callback.onProgress(8, "Удаление старой версии (данные сохраняются)...");
+            callback.onProgress(8, tr(R.string.stage_removing_old));
         }
         try (SuSession su = "shizuku".equals(backend)
                 ? new SuSession(true)
@@ -257,7 +273,7 @@ public final class RootInstaller {
             cmd.append(" ").append(packageName);
             CommandResult res = su.exec(cmd.toString());
             if (res.exitCode != 0 || !res.output.contains("Success")) {
-                throw new IllegalStateException("Не удалось удалить старую версию: " + res.output);
+                throw new IllegalStateException(tr(R.string.err_remove_old_failed, res.output));
             }
         }
     }
@@ -320,14 +336,14 @@ public final class RootInstaller {
             String[] fallbacks = new String[]{"com.miui.packageinstaller", "com.android.shell", null};
             for (String fb : fallbacks) {
                 if (fb != null && fb.equals(requestedInstaller)) continue;
-                callback.onProgress(8, fb != null ? ("HyperOS fallback: " + fb) : "HyperOS fallback: без -i");
+                callback.onProgress(8, fb != null ? ("HyperOS fallback: " + fb) : tr(R.string.stage_hyperos_no_i));
                 res = su.exec(buildInstallCreateCmd(options, fb, tryOwnership, tryDontKill));
                 m = SESSION_PATTERN.matcher(res.output);
                 if (m.find()) return m.group(1);
             }
         }
 
-        throw new IllegalStateException("Не удалось создать сессию: " + res.output);
+        throw new IllegalStateException(tr(R.string.err_create_session, res.output));
     }
 
     private static String resolveDexoptFilter(Options options) {
@@ -341,7 +357,7 @@ public final class RootInstaller {
     }
 
     private static void installViaShell(PackageInspector.ParsedPackage pkg, Options options, Callback callback, boolean useShizuku) throws Exception {
-        callback.onProgress(5, useShizuku ? "Создание сессии (Shizuku)..." : "Создание сессии (Single Root)...");
+        callback.onProgress(5, tr(useShizuku ? R.string.stage_session_shizuku : R.string.stage_session_root));
 
         try (SuSession su = new SuSession(useShizuku)) {
             String sessionId = createSessionWithFallback(su, options, callback);
@@ -396,7 +412,7 @@ public final class RootInstaller {
                     }
                 }
 
-                callback.onProgress(92, "Завершение установки...");
+                callback.onProgress(92, tr(R.string.stage_committing));
                 CommandResult commitRes = su.exec("pm install-commit " + sessionId);
                 String commitOut = commitRes.output;
                 boolean commitSuccess = commitOut.contains("Success")
@@ -410,14 +426,14 @@ public final class RootInstaller {
                 }
                 String dexFilter = resolveDexoptFilter(options);
                 if (dexFilter != null && pkg.packageName != null && !pkg.packageName.isEmpty()) {
-                    callback.onProgress(96, "Оптимизация dex2oat (" + dexFilter + ")...");
+                    callback.onProgress(96, tr(R.string.stage_dexopt, dexFilter));
                     try {
                         su.exec("cmd package compile -m " + dexFilter + " -f " + pkg.packageName);
                     } catch (Throwable ignored) {}
                 }
                 String doneMsg = commitOut.contains("Completed with warning(s)")
-                        ? "APK установлен (предупреждение dexopt)"
-                        : "APK установлен!";
+                        ? tr(R.string.stage_done_dexopt_warn)
+                        : tr(R.string.stage_done);
                 boolean hasObb = !pkg.obbEntries.isEmpty() || !pkg.extractedObbFiles.isEmpty();
                 callback.onProgress(hasObb ? 95 : 100, doneMsg);
             } finally {
@@ -429,7 +445,7 @@ public final class RootInstaller {
     }
 
     private static void installWithSystemSession(Context context, PackageInspector.ParsedPackage pkg, Callback callback) throws Exception {
-        callback.onProgress(10, "Режим без Root (PackageInstaller)...");
+        callback.onProgress(10, tr(R.string.stage_no_root_mode));
         PackageInstaller pi = context.getPackageManager().getPackageInstaller();
         PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
         if (pkg.packageName != null) params.setAppPackageName(pkg.packageName);
@@ -478,7 +494,7 @@ public final class RootInstaller {
                 }
             }
 
-            callback.onProgress(85, "Подтверждение в системе...");
+            callback.onProgress(85, tr(R.string.stage_confirm_system));
             String action = "com.custom.fastinstaller.SESSION_COMMIT_" + sessionId;
             final CountDownLatch latch = new CountDownLatch(1);
             final String[] errHolder = new String[1];
@@ -499,7 +515,7 @@ public final class RootInstaller {
                     }
                     if (status != PackageInstaller.STATUS_SUCCESS) {
                         String msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
-                        errHolder[0] = (msg != null && !msg.isEmpty()) ? translatePmError(msg) : ("Ошибка установки (" + status + ")");
+                        errHolder[0] = (msg != null && !msg.isEmpty()) ? translatePmError(msg) : tr(R.string.err_install_code, status);
                     }
                     latch.countDown();
                 }
@@ -520,7 +536,7 @@ public final class RootInstaller {
                 if (errHolder[0] != null) {
                     throw new IllegalStateException(errHolder[0]);
                 }
-                callback.onProgress(100, "Установлено (без Root)!");
+                callback.onProgress(100, tr(R.string.stage_done_no_root));
             } finally {
                 try { context.unregisterReceiver(receiver); } catch (Throwable ignored) {}
             }
@@ -549,7 +565,7 @@ public final class RootInstaller {
         }
         int exit = proc.waitFor();
         if (exit != 0) {
-            throw new IllegalStateException("Ошибка потокового чтения " + entryName + " (код " + exit + ")");
+            throw new IllegalStateException(tr(R.string.err_stream_entry, entryName, exit));
         }
     }
 
@@ -567,7 +583,7 @@ public final class RootInstaller {
 
     public static void installObbFiles(PackageInspector.ParsedPackage pkg, Callback callback) throws Exception {
         if (pkg.obbEntries.isEmpty() && pkg.extractedObbFiles.isEmpty()) return;
-        callback.onProgress(96, "Копирование кэша OBB...");
+        callback.onProgress(96, tr(R.string.stage_copying_obb));
         File obbDir = new File(Environment.getExternalStorageDirectory(), "Android/obb/" + pkg.packageName);
 
         for (File obbFile : pkg.extractedObbFiles) {
@@ -631,11 +647,12 @@ public final class RootInstaller {
                 }
             }
         }
-        callback.onProgress(100, "Установлено (с OBB)!");
+        callback.onProgress(100, tr(R.string.stage_done_obb));
     }
 
     public static File backupInstalledApp(Context context, String packageName, long versionCode, Callback callback) throws Exception {
-        callback.onProgress(2, "Бэкап текущей версии...");
+        if (context != null) sCtx = context.getApplicationContext();
+        callback.onProgress(2, tr(R.string.stage_backup));
         ApplicationInfo ai = context.getPackageManager().getApplicationInfo(packageName, 0);
         List<File> apkFiles = new ArrayList<>();
         if (ai.sourceDir != null) {
@@ -647,7 +664,7 @@ public final class RootInstaller {
             }
         }
         if (apkFiles.isEmpty()) {
-            throw new IllegalStateException("Не найдены файлы установленного приложения");
+            throw new IllegalStateException(tr(R.string.err_installed_files_missing));
         }
 
         File backupDir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "FastInstaller_Backups");
@@ -695,7 +712,7 @@ public final class RootInstaller {
                 CommandResult mv = su.exec("cp \"" + stageFile.getAbsolutePath() + "\" \"" + outFile.getAbsolutePath() + "\"");
                 stageFile.delete();
                 if (mv.exitCode != 0) {
-                    throw new IllegalStateException("Не удалось сохранить бэкап: " + mv.output);
+                    throw new IllegalStateException(tr(R.string.err_backup_save, mv.output));
                 }
             }
         }
@@ -711,7 +728,7 @@ public final class RootInstaller {
             os.flush();
         }
         if (proc.waitFor() != 0) {
-            throw new IllegalStateException("Не удалось скопировать OBB: " + baseName);
+            throw new IllegalStateException(tr(R.string.err_obb_copy, baseName));
         }
     }
 
@@ -756,30 +773,30 @@ public final class RootInstaller {
     public static boolean isSignatureConflictError(String msg) {
         if (msg == null) return false;
         return msg.contains("INSTALL_FAILED_UPDATE_INCOMPATIBLE")
-                || msg.contains("Несовпадение подписи")
+                || (sCtx != null && msg.contains(sCtx.getString(R.string.pm_err_signature)))
                 || (msg.contains("INSTALL_FAILED_VERSION_DOWNGRADE") && msg.contains("signatures"))
                 || msg.contains("signatures do not match");
     }
 
     public static String translatePmError(String raw) {
-        if (raw == null || raw.isEmpty()) return "Неизвестная ошибка установки";
+        if (raw == null || raw.isEmpty()) return tr(R.string.pm_err_unknown);
         if (raw.contains("INSTALL_FAILED_UPDATE_INCOMPATIBLE") || (raw.contains("INSTALL_FAILED_VERSION_DOWNGRADE") && msgContainsSignatures(raw))) {
-            return "Несовпадение подписи! Проверьте CorePatch или удалите старую версию (можно с сохранением данных -k).";
+            return tr(R.string.pm_err_signature);
         }
         if (raw.contains("INSTALL_FAILED_TEST_ONLY")) {
-            return "Это test-only APK! Включите флаг «Test-only (-t)» в параметрах.";
+            return tr(R.string.pm_err_test_only);
         }
         if (raw.contains("INSTALL_FAILED_VERSION_DOWNGRADE")) {
-            return "Откат версии запрещён (включите тумблер отката).";
+            return tr(R.string.pm_err_downgrade);
         }
         if (raw.contains("INSTALL_FAILED_NO_MATCHING_ABIS")) {
-            return "Неподходящая архитектура (ABI) для этого устройства.";
+            return tr(R.string.pm_err_abi);
         }
         if (raw.contains("INSTALL_FAILED_INSUFFICIENT_STORAGE")) {
-            return "Недостаточно свободной памяти.";
+            return tr(R.string.pm_err_storage);
         }
         if (raw.contains("INSTALL_FAILED_DEPRECATED_SDK_VERSION")) {
-            return "Устаревший targetSdk (включите обход старого SDK).";
+            return tr(R.string.pm_err_sdk);
         }
         return raw;
     }

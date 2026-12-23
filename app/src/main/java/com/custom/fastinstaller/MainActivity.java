@@ -75,7 +75,7 @@ public class MainActivity extends Activity {
     private AppSwitchAdapter excludeAdapter;
     private ProgressBar excludeLoading;
     private String excludeQuery = "";
-    private int excludeFilterMode = 0; // 0=Все, 1=Пользовательские, 2=Системные, 3=Исключённые
+    private int excludeFilterMode = 0; // 0=All, 1=User, 2=System, 3=Excluded
     private WifiReceiverServer wifiServer;
 
     private final Shizuku.OnBinderReceivedListener shizukuBinderListener = () -> mainHandler.post(this::refreshShizukuStatus);
@@ -170,7 +170,7 @@ public class MainActivity extends Activity {
         header.setPadding(dp(4), dp(4), dp(4), dp(12));
 
         TextView title = new TextView(this);
-        title.setText("Быстрый установщик");
+        title.setText(R.string.app_name);
         title.setTextColor(textPrimary);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
         title.setTypeface(Typeface.DEFAULT_BOLD);
@@ -219,7 +219,7 @@ public class MainActivity extends Activity {
         tabBar.setElevation(dp(16));
         tabBar.setPadding(dp(5), dp(5), dp(5), dp(5));
 
-        String[] tabNames = {"Установка", "Параметры", "Источник"};
+        String[] tabNames = {getString(R.string.tab_install), getString(R.string.tab_settings), getString(R.string.tab_source)};
         for (int i = 0; i < 3; i++) {
             final int idx = i;
             TextView tb = new TextView(this);
@@ -255,7 +255,7 @@ public class MainActivity extends Activity {
     private void refreshLspBadge() {
         if (lspBadge == null) return;
         boolean connected = PrefsHelper.isLspConnected();
-        lspBadge.setText(connected ? "LSPosed активен" : "Не активен");
+        lspBadge.setText(connected ? R.string.lsp_active : R.string.lsp_inactive);
         lspBadge.setTextColor(connected ? GlassUi.success(isDark) : GlassUi.danger(isDark));
         int bg = connected ? (isDark ? 0x2634D399 : 0x20059669) : (isDark ? 0x26F87171 : 0x20DC2626);
         int stroke = connected ? (isDark ? 0x5534D399 : 0x44059669) : (isDark ? 0x55F87171 : 0x44DC2626);
@@ -275,7 +275,7 @@ public class MainActivity extends Activity {
         // File Picker + Quick Tools Card
         LinearLayout pickCard = makeGlassSection();
         Button pickBtn = new Button(this);
-        pickBtn.setText("Выбрать файл для установки");
+        pickBtn.setText(R.string.main_pick_file);
         pickBtn.setAllCaps(false);
         pickBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         pickBtn.setTypeface(Typeface.DEFAULT_BOLD);
@@ -302,34 +302,34 @@ public class MainActivity extends Activity {
         qLp.topMargin = dp(12);
 
         quickRow.addView(makeQuickToolBtn("Wi-Fi", v -> showWifiReceiverDialog()), makeRowWeightLp(0, 4));
-        quickRow.addView(makeQuickToolBtn("Бэкапы", v -> showBackupsDialog()), makeRowWeightLp(4, 4));
-        quickRow.addView(makeQuickToolBtn("Кэш", v -> clearInstallerCache()), makeRowWeightLp(4, 0));
+        quickRow.addView(makeQuickToolBtn(getString(R.string.main_tool_backups), v -> showBackupsDialog()), makeRowWeightLp(4, 4));
+        quickRow.addView(makeQuickToolBtn(getString(R.string.main_tool_cache), v -> clearInstallerCache()), makeRowWeightLp(4, 0));
 
         pickCard.addView(quickRow, qLp);
         col.addView(pickCard);
 
         // System & Interception Card
         LinearLayout interceptCard = makeGlassSection();
-        addSectionTitle(interceptCard, "Система и перехват");
+        addSectionTitle(interceptCard, getString(R.string.sec_intercept));
         Switch interceptSw = makeSwitch(PrefsHelper.isInterceptEnabled(this));
         interceptSw.setOnCheckedChangeListener((b, checked) -> {
             PrefsHelper.setInterceptEnabled(this, checked);
-            Toast.makeText(this, checked ? "Перехват включён" : "Перехват выключен", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, checked ? R.string.toast_intercept_on : R.string.toast_intercept_off, Toast.LENGTH_SHORT).show();
         });
         interceptCard.addView(makeSwitchRow(
-                "Перехватывать установку",
-                "Открывать файлы и магазины через Быстрый установщик",
+                getString(R.string.pref_intercept_title),
+                getString(R.string.pref_intercept_sub),
                 interceptSw));
         interceptCard.addView(makeSeparator());
 
         Switch instantCommitSw = makeSwitch(PrefsHelper.isInstantCommit(this));
         instantCommitSw.setOnCheckedChangeListener((b, checked) -> {
             PrefsHelper.setInstantCommit(this, checked);
-            Toast.makeText(this, checked ? "Мгновенный коммит включён" : "Стандартная проверка включена", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, checked ? R.string.toast_instant_on : R.string.toast_instant_off, Toast.LENGTH_SHORT).show();
         });
         interceptCard.addView(makeSwitchRow(
-                "Мгновенный коммит (LSPosed)",
-                "Ускоряет завершение установки без ожидания Play Protect",
+                getString(R.string.pref_instant_title),
+                getString(R.string.pref_instant_sub),
                 instantCommitSw));
         interceptCard.addView(makeSeparator());
 
@@ -337,7 +337,7 @@ public class MainActivity extends Activity {
         backendRow.setOrientation(LinearLayout.VERTICAL);
         backendRow.setPadding(0, dp(8), 0, dp(6));
         TextView backendTitle = new TextView(this);
-        backendTitle.setText("Режим установки");
+        backendTitle.setText(R.string.pref_backend_title);
         backendTitle.setTextColor(textPrimary);
         backendTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         backendTitle.setTypeface(Typeface.DEFAULT_BOLD);
@@ -411,68 +411,68 @@ public class MainActivity extends Activity {
 
         // Card 1: Core Install Flags
         LinearLayout flagsCard = makeGlassSection();
-        addSectionTitle(flagsCard, "Флаги установки");
+        addSectionTitle(flagsCard, getString(R.string.sec_flags));
 
         Switch spoofSw = makeSwitch(PrefsHelper.isSpoofPlayStore(this));
         spoofSw.setOnCheckedChangeListener((b, c) -> prefs.edit().putBoolean(PrefsHelper.KEY_SPOOF_PLAY_STORE, c).apply());
-        flagsCard.addView(makeSwitchRow("Источник: Google Play", "Маскировать источник установки под магазин", spoofSw));
+        flagsCard.addView(makeSwitchRow(getString(R.string.pref_spoof_title), getString(R.string.pref_spoof_sub), spoofSw));
         flagsCard.addView(makeSeparator());
 
         Switch downgradeSw = makeSwitch(PrefsHelper.isAllowDowngrade(this));
         downgradeSw.setOnCheckedChangeListener((b, c) -> prefs.edit().putBoolean(PrefsHelper.KEY_ALLOW_DOWNGRADE, c).apply());
-        flagsCard.addView(makeSwitchRow("Разрешить откат версии", "Понижать версию и ставить старые APK", downgradeSw));
+        flagsCard.addView(makeSwitchRow(getString(R.string.pref_downgrade_title), getString(R.string.pref_downgrade_sub), downgradeSw));
         flagsCard.addView(makeSeparator());
 
         Switch grantSw = makeSwitch(PrefsHelper.isGrantPermissions(this));
         grantSw.setOnCheckedChangeListener((b, c) -> prefs.edit().putBoolean(PrefsHelper.KEY_GRANT_PERMISSIONS, c).apply());
-        flagsCard.addView(makeSwitchRow("Выдать все разрешения", "Автоматически выдавать права при установке", grantSw));
+        flagsCard.addView(makeSwitchRow(getString(R.string.pref_grant_title), getString(R.string.pref_grant_sub), grantSw));
         flagsCard.addView(makeSeparator());
 
         Switch delSw = makeSwitch(PrefsHelper.isDeleteAfter(this));
         delSw.setOnCheckedChangeListener((b, c) -> prefs.edit().putBoolean(PrefsHelper.KEY_DELETE_AFTER, c).apply());
-        flagsCard.addView(makeSwitchRow("Удалять файл после установки", null, delSw));
+        flagsCard.addView(makeSwitchRow(getString(R.string.pref_delete_title), null, delSw));
         flagsCard.addView(makeSeparator());
 
         Switch testOnlySw = makeSwitch(PrefsHelper.isTestOnly(this));
         testOnlySw.setOnCheckedChangeListener((b, c) -> prefs.edit().putBoolean(PrefsHelper.KEY_TEST_ONLY, c).apply());
-        flagsCard.addView(makeSwitchRow("Test-only APK (-t)", "Разрешать тестовые и debug-сборки", testOnlySw));
+        flagsCard.addView(makeSwitchRow(getString(R.string.pref_test_only_title), getString(R.string.pref_test_only_sub), testOnlySw));
         flagsCard.addView(makeSeparator());
 
         Switch dontKillSw = makeSwitch(PrefsHelper.isDontKill(this));
         dontKillSw.setOnCheckedChangeListener((b, c) -> prefs.edit().putBoolean(PrefsHelper.KEY_DONT_KILL, c).apply());
-        flagsCard.addView(makeSwitchRow("Не убивать процесс (--dont-kill)", "Полезно при обновлении отдельных split-модулей", dontKillSw));
+        flagsCard.addView(makeSwitchRow(getString(R.string.pref_dont_kill_title), getString(R.string.pref_dont_kill_sub), dontKillSw));
         flagsCard.addView(makeSeparator());
 
         Switch ownerSw = makeSwitch(PrefsHelper.isUpdateOwnership(this));
         ownerSw.setOnCheckedChangeListener((b, c) -> prefs.edit().putBoolean(PrefsHelper.KEY_UPDATE_OWNERSHIP, c).apply());
-        flagsCard.addView(makeSwitchRow("Владение обновлениями", "Запрос --request-update-ownership (Android 14+)", ownerSw));
+        flagsCard.addView(makeSwitchRow(getString(R.string.pref_owner_title), getString(R.string.pref_owner_sub), ownerSw));
         col.addView(flagsCard);
 
         // Card 2: Advanced Features
         LinearLayout advCard = makeGlassSection();
-        addSectionTitle(advCard, "Продвинутые функции");
+        addSectionTitle(advCard, getString(R.string.sec_advanced));
 
         Switch backupSw = makeSwitch(PrefsHelper.isBackupBeforeUpdate(this));
         backupSw.setOnCheckedChangeListener((b, c) -> prefs.edit().putBoolean(PrefsHelper.KEY_BACKUP_BEFORE_UPDATE, c).apply());
         advCard.addView(makeSwitchRow(
-                "Бэкап перед обновлением",
-                "Сохранять текущую версию в Download/FastInstaller_Backups",
+                getString(R.string.pref_backup_title),
+                getString(R.string.pref_backup_sub),
                 backupSw));
         advCard.addView(makeSeparator());
 
         Switch batchSw = makeSwitch(PrefsHelper.isBatchArchive(this));
         batchSw.setOnCheckedChangeListener((b, c) -> prefs.edit().putBoolean(PrefsHelper.KEY_BATCH_ARCHIVE, c).apply());
         advCard.addView(makeSwitchRow(
-                "Очередь APK в архиве",
-                "Устанавливать все разные APK из одного архива по очереди",
+                getString(R.string.pref_queue_title),
+                getString(R.string.pref_queue_sub),
                 batchSw));
         advCard.addView(makeSeparator());
 
         Switch hyperosSw = makeSwitch(PrefsHelper.isHyperosFallback(this));
         hyperosSw.setOnCheckedChangeListener((b, c) -> prefs.edit().putBoolean(PrefsHelper.KEY_HYPEROS_FALLBACK, c).apply());
         advCard.addView(makeSwitchRow(
-                "HyperOS / MIUI авто-обход (-i)",
-                "При «Valid installer required» автоматически менять -i на системный",
+                getString(R.string.pref_hyperos_title),
+                getString(R.string.pref_hyperos_sub),
                 hyperosSw));
         advCard.addView(makeSeparator());
 
@@ -480,7 +480,7 @@ public class MainActivity extends Activity {
         dexRow.setOrientation(LinearLayout.VERTICAL);
         dexRow.setPadding(0, dp(8), 0, dp(6));
         TextView dexTitle = new TextView(this);
-        dexTitle.setText("Оптимизация dex2oat");
+        dexTitle.setText(R.string.pref_dex_title);
         dexTitle.setTextColor(textPrimary);
         dexTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         dexTitle.setTypeface(Typeface.DEFAULT_BOLD);
@@ -499,7 +499,7 @@ public class MainActivity extends Activity {
         userRow.setOrientation(LinearLayout.VERTICAL);
         userRow.setPadding(0, dp(8), 0, dp(6));
         TextView userTitle = new TextView(this);
-        userTitle.setText("Профиль установки (--user)");
+        userTitle.setText(R.string.pref_user_title);
         userTitle.setTextColor(textPrimary);
         userTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         userTitle.setTypeface(Typeface.DEFAULT_BOLD);
@@ -516,16 +516,16 @@ public class MainActivity extends Activity {
         col.addView(advCard);
 
         LinearLayout aboutCard = makeGlassSection();
-        addSectionTitle(aboutCard, "О приложении");
+        addSectionTitle(aboutCard, getString(R.string.sec_about));
         TextView aboutTitle = new TextView(this);
-        aboutTitle.setText("Быстрый установщик v2.3");
+        aboutTitle.setText(R.string.about_title);
         aboutTitle.setTextColor(textPrimary);
         aboutTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         aboutTitle.setTypeface(Typeface.DEFAULT_BOLD);
         aboutCard.addView(aboutTitle);
 
         TextView aboutSub = new TextView(this);
-        aboutSub.setText("Создатель: Neuromaniac • " + getPackageName());
+        aboutSub.setText(getString(R.string.about_sub, getPackageName()));
         aboutSub.setTextColor(textSecondary);
         aboutSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         aboutSub.setPadding(0, dp(3), 0, 0);
@@ -547,7 +547,7 @@ public class MainActivity extends Activity {
         String currentSpoofPkg = PrefsHelper.getSpoofPackage(this);
 
         TextView spoofSub = new TextView(this);
-        spoofSub.setText("Активный: " + currentSpoofPkg);
+        spoofSub.setText(getString(R.string.spoof_active_fmt, currentSpoofPkg));
         spoofSub.setTextColor(textSecondary);
         spoofSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         spoofSub.setPadding(0, dp(2), 0, 0);
@@ -555,7 +555,7 @@ public class MainActivity extends Activity {
         Switch spoofGlobal = makeSwitch(PrefsHelper.isSpoofEnabled(this));
         spoofGlobal.setOnCheckedChangeListener((b, checked) -> {
             PrefsHelper.setSpoofEnabled(this, checked);
-            Toast.makeText(this, checked ? "Подмена источника включена" : "Подмена источника выключена", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, checked ? R.string.toast_spoof_on : R.string.toast_spoof_off, Toast.LENGTH_SHORT).show();
         });
 
         LinearLayout headerRow = new LinearLayout(this);
@@ -564,7 +564,7 @@ public class MainActivity extends Activity {
         LinearLayout headerText = new LinearLayout(this);
         headerText.setOrientation(LinearLayout.VERTICAL);
         TextView headerTitle = new TextView(this);
-        headerTitle.setText("Глобальная подмена источника");
+        headerTitle.setText(R.string.spoof_header);
         headerTitle.setTextColor(textPrimary);
         headerTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         headerText.addView(headerTitle);
@@ -577,7 +577,7 @@ public class MainActivity extends Activity {
         toggleCard.addView(makeSeparator());
 
         TextView customLabel = new TextView(this);
-        customLabel.setText("Свой пакет (по умолчанию Google Play):");
+        customLabel.setText(R.string.spoof_custom_label);
         customLabel.setTextColor(textSecondary);
         customLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         customLabel.setPadding(0, dp(4), 0, dp(6));
@@ -599,7 +599,7 @@ public class MainActivity extends Activity {
         inputRow.addView(pkgInput, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         Button applyBtn = new Button(this);
-        applyBtn.setText("ОК");
+        applyBtn.setText(R.string.btn_ok);
         applyBtn.setAllCaps(false);
         applyBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         applyBtn.setTypeface(Typeface.DEFAULT_BOLD);
@@ -616,8 +616,8 @@ public class MainActivity extends Activity {
             PrefsHelper.setSpoofPackage(this, saved);
             pkgInput.setText(saved);
             pkgInput.setSelection(saved.length());
-            spoofSub.setText("Активный: " + saved);
-            Toast.makeText(this, "Источник: " + saved, Toast.LENGTH_SHORT).show();
+            spoofSub.setText(getString(R.string.spoof_active_fmt, saved));
+            Toast.makeText(this, getString(R.string.toast_source_fmt, saved), Toast.LENGTH_SHORT).show();
         });
         inputRow.addView(applyBtn, applyLp);
         toggleCard.addView(inputRow);
@@ -652,8 +652,8 @@ public class MainActivity extends Activity {
                 PrefsHelper.setSpoofPackage(this, p[1]);
                 pkgInput.setText(p[1]);
                 pkgInput.setSelection(p[1].length());
-                spoofSub.setText("Активный: " + p[1]);
-                Toast.makeText(this, "Источник: " + p[0], Toast.LENGTH_SHORT).show();
+                spoofSub.setText(getString(R.string.spoof_active_fmt, p[1]));
+                Toast.makeText(this, getString(R.string.toast_source_fmt, p[0]), Toast.LENGTH_SHORT).show();
             });
             presetRow.addView(chip, chipLp);
         }
@@ -661,14 +661,14 @@ public class MainActivity extends Activity {
         toggleCard.addView(presetScroll);
 
         TextView blHint = new TextView(this);
-        blHint.setText("Исключения: для отмеченных приложений источник не подменяется.");
+        blHint.setText(R.string.spoof_exclusions_hint);
         blHint.setTextColor(textSecondary);
         blHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         blHint.setPadding(0, dp(8), 0, 0);
         toggleCard.addView(blHint);
         col.addView(toggleCard);
 
-        EditText search = makeSearchBox("Поиск в исключениях...");
+        EditText search = makeSearchBox(getString(R.string.spoof_search_hint));
         search.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
             @Override public void onTextChanged(CharSequence s, int a, int b, int c) {
@@ -684,7 +684,7 @@ public class MainActivity extends Activity {
         LinearLayout filterRow = new LinearLayout(this);
         filterRow.setOrientation(LinearLayout.HORIZONTAL);
         filterRow.setPadding(0, 0, 0, dp(8));
-        String[] filterLabels = {"Все", "Пользовательские", "Системные", "Исключённые"};
+        String[] filterLabels = {getString(R.string.filter_all), getString(R.string.filter_user), getString(R.string.filter_system), getString(R.string.filter_excluded)};
         TextView[] filterChips = new TextView[filterLabels.length];
         for (int i = 0; i < filterLabels.length; i++) {
             final int mode = i;
@@ -879,38 +879,38 @@ public class MainActivity extends Activity {
                 }
             }
         }
-        Toast.makeText(this, "Кэш очищен (" + count + ")", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, getString(R.string.toast_cache_cleared, count), Toast.LENGTH_SHORT).show();
     }
 
-    private static String formatUserLabel(String userId) {
-        if ("all".equals(userId)) return "Все профили (all)";
-        if ("999".equals(userId)) return "Клон / Dual Apps (999)";
-        if ("0".equals(userId) || userId == null || userId.isEmpty()) return "Основной профиль (0)";
-        return "Профиль (" + userId + ")";
+    private String formatUserLabel(String userId) {
+        if ("all".equals(userId)) return getString(R.string.profile_all);
+        if ("999".equals(userId)) return getString(R.string.profile_clone);
+        if ("0".equals(userId) || userId == null || userId.isEmpty()) return getString(R.string.profile_primary);
+        return getString(R.string.profile_custom, userId);
     }
 
-    private static String formatBackendLabel(String backend) {
-        if ("root".equals(backend)) return "Только Root (Single su)";
-        if ("shizuku".equals(backend)) return "Только Shizuku";
-        if ("system".equals(backend)) return "Без прав (системный PackageInstaller)";
-        return "Авто (Root → Shizuku → Система)";
+    private String formatBackendLabel(String backend) {
+        if ("root".equals(backend)) return getString(R.string.backend_root);
+        if ("shizuku".equals(backend)) return getString(R.string.backend_shizuku);
+        if ("system".equals(backend)) return getString(R.string.backend_system);
+        return getString(R.string.backend_auto);
     }
 
     private void refreshShizukuStatus() {
         if (shizukuStatusView == null) return;
         try {
             if (!Shizuku.pingBinder()) {
-                shizukuStatusView.setText("Не запущен");
+                shizukuStatusView.setText(R.string.shizuku_not_running);
                 shizukuStatusView.setTextColor(textSecondary);
             } else if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) {
-                shizukuStatusView.setText("Подключён ✓");
+                shizukuStatusView.setText(R.string.shizuku_connected);
                 shizukuStatusView.setTextColor(GlassUi.success(isDark));
             } else {
-                shizukuStatusView.setText("Запросить доступ →");
+                shizukuStatusView.setText(R.string.shizuku_request);
                 shizukuStatusView.setTextColor(accentColor);
             }
         } catch (Throwable ignored) {
-            shizukuStatusView.setText("Недоступен");
+            shizukuStatusView.setText(R.string.shizuku_unavailable);
             shizukuStatusView.setTextColor(textSecondary);
         }
     }
@@ -918,25 +918,25 @@ public class MainActivity extends Activity {
     private void onShizukuRowClicked() {
         try {
             if (!Shizuku.pingBinder()) {
-                Toast.makeText(this, "Запустите службу Shizuku в приложении Shizuku", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, R.string.toast_shizuku_start, Toast.LENGTH_SHORT).show();
                 return;
             }
             if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) {
-                Toast.makeText(this, "Shizuku подключён и готов к работе", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, R.string.toast_shizuku_ready, Toast.LENGTH_SHORT).show();
             } else {
                 Shizuku.requestPermission(REQ_SHIZUKU);
             }
         } catch (Throwable t) {
-            Toast.makeText(this, "Shizuku недоступен: " + t.getMessage(), Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, getString(R.string.toast_shizuku_err, t.getMessage()), Toast.LENGTH_SHORT).show();
         }
     }
 
     private void showBackendDialog(TextView backendSub) {
         String[] labels = {
-                "Авто (Root → Shizuku → Система)",
-                "Только Root (Single su)",
-                "Только Shizuku",
-                "Без прав (системный PackageInstaller)"
+                getString(R.string.backend_auto),
+                getString(R.string.backend_root),
+                getString(R.string.backend_shizuku),
+                getString(R.string.backend_system)
         };
         String[] values = {"auto", "root", "shizuku", "system"};
         String current = PrefsHelper.getInstallBackend(this);
@@ -977,7 +977,7 @@ public class MainActivity extends Activity {
             });
             list.addView(row);
         }
-        holder[0] = createGlassDialog("Режим установки", list, "Отмена", null);
+        holder[0] = createGlassDialog(getString(R.string.pref_backend_title), list, getString(R.string.btn_cancel), null);
         holder[0].show();
     }
 
@@ -1040,7 +1040,7 @@ public class MainActivity extends Activity {
     }
 
     private void showUserProfileDialog(TextView userSub) {
-        String[] labels = {"Основной профиль (0)", "Клон / Dual Apps (999)", "Все профили (all)"};
+        String[] labels = {getString(R.string.profile_primary), getString(R.string.profile_clone), getString(R.string.profile_all)};
         String[] values = {"0", "999", "all"};
         String current = PrefsHelper.getInstallUser(this);
 
@@ -1081,25 +1081,25 @@ public class MainActivity extends Activity {
             list.addView(row);
         }
 
-        holder[0] = createGlassDialog("Профиль установки", list, "Отмена", null);
+        holder[0] = createGlassDialog(getString(R.string.dlg_profile_title), list, getString(R.string.btn_cancel), null);
         holder[0].show();
     }
 
-    private static String formatDexoptLabel(String mode) {
-        if ("verify".equals(mode)) return "verify — быстрая верификация";
-        if ("speed-profile".equals(mode)) return "speed-profile — оптимальный баланс";
-        if ("speed".equals(mode)) return "speed — быстрая компиляция AOT";
-        if ("everything".equals(mode)) return "everything — полная компиляция AOT";
-        return "Выключено (быстрая установка)";
+    private String formatDexoptLabel(String mode) {
+        if ("verify".equals(mode)) return getString(R.string.dex_verify);
+        if ("speed-profile".equals(mode)) return getString(R.string.dex_speed_profile);
+        if ("speed".equals(mode)) return getString(R.string.dex_speed);
+        if ("everything".equals(mode)) return getString(R.string.dex_everything);
+        return getString(R.string.dex_off);
     }
 
     private void showDexoptModeDialog(TextView dexSub) {
         String[] labels = {
-                "Выключено (по умолчанию)",
-                "verify — быстрая верификация",
-                "speed-profile — оптимальный баланс",
-                "speed — быстрая AOT-компиляция",
-                "everything — полная AOT-компиляция"
+                getString(R.string.dex_off_default),
+                getString(R.string.dex_verify),
+                getString(R.string.dex_speed_profile),
+                getString(R.string.dex_speed),
+                getString(R.string.dex_everything)
         };
         String[] values = {"off", "verify", "speed-profile", "speed", "everything"};
         String current = PrefsHelper.getDexoptMode(this);
@@ -1141,7 +1141,7 @@ public class MainActivity extends Activity {
             list.addView(row);
         }
 
-        holder[0] = createGlassDialog("Оптимизация dex2oat", list, "Отмена", null);
+        holder[0] = createGlassDialog(getString(R.string.pref_dex_title), list, getString(R.string.btn_cancel), null);
         holder[0].show();
     }
 
@@ -1156,7 +1156,7 @@ public class MainActivity extends Activity {
         box.setPadding(dp(16), dp(14), dp(16), dp(14));
 
         TextView urlView = new TextView(this);
-        urlView.setText("Запуск сервера...");
+        urlView.setText(R.string.wifi_starting);
         urlView.setTextColor(accentColor);
         urlView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
         urlView.setTypeface(Typeface.DEFAULT_BOLD);
@@ -1165,13 +1165,13 @@ public class MainActivity extends Activity {
         box.addView(urlView);
 
         TextView statusView = new TextView(this);
-        statusView.setText("Откройте адрес в браузере на ПК и перетащите файл");
+        statusView.setText(R.string.wifi_hint);
         statusView.setTextColor(textSecondary);
         statusView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         statusView.setGravity(Gravity.CENTER);
         box.addView(statusView);
 
-        Dialog dlg = createGlassDialog("Приём по Wi-Fi", box, "Остановить", () -> {
+        Dialog dlg = createGlassDialog(getString(R.string.wifi_dialog_title), box, getString(R.string.btn_stop), () -> {
             if (wifiServer != null) {
                 wifiServer.stop();
                 wifiServer = null;
@@ -1208,10 +1208,10 @@ public class MainActivity extends Activity {
                 String ip = WifiReceiverServer.getLocalWifiIp();
                 mainHandler.post(() -> {
                     urlView.setText("http://" + ip + ":" + port);
-                    statusView.setText("Ожидание файла от ПК…");
+                    statusView.setText(R.string.wifi_waiting);
                 });
             } catch (Throwable t) {
-                mainHandler.post(() -> statusView.setText("Ошибка: " + t.getMessage()));
+                mainHandler.post(() -> statusView.setText(getString(R.string.err_prefix, t.getMessage())));
             }
         });
     }
@@ -1245,7 +1245,7 @@ public class MainActivity extends Activity {
 
             mainHandler.post(() -> {
                 if (backups.isEmpty()) {
-                    Toast.makeText(this, "Бэкапов пока нет (Download/FastInstaller_Backups)", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, R.string.toast_no_backups, Toast.LENGTH_SHORT).show();
                     return;
                 }
                 ScrollView sv = new ScrollView(this);
@@ -1276,7 +1276,7 @@ public class MainActivity extends Activity {
                     long sz = chosen.length();
                     if (sz > 0) {
                         TextView szTv = new TextView(this);
-                        szTv.setText(String.format(Locale.US, "%.1f МБ", sz / (1024.0 * 1024.0)));
+                        szTv.setText(getString(R.string.unit_mb, sz / (1024.0 * 1024.0)));
                         szTv.setTextColor(textSecondary);
                         szTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
                         info.addView(szTv);
@@ -1284,7 +1284,7 @@ public class MainActivity extends Activity {
                     row.addView(info, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
                     Button instBtn = new Button(this);
-                    instBtn.setText("Откат");
+                    instBtn.setText(R.string.btn_rollback);
                     instBtn.setAllCaps(false);
                     instBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
                     instBtn.setTextColor(Color.WHITE);
@@ -1313,7 +1313,7 @@ public class MainActivity extends Activity {
                             } catch (Throwable ignored) {}
                         }
                         row.setVisibility(View.GONE);
-                        Toast.makeText(this, "Удалено", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(this, R.string.toast_deleted, Toast.LENGTH_SHORT).show();
                     });
                     row.addView(delBtn);
                     list.addView(row);
@@ -1325,7 +1325,7 @@ public class MainActivity extends Activity {
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         backups.size() > 5 ? maxH : ViewGroup.LayoutParams.WRAP_CONTENT));
 
-                holder[0] = createGlassDialog("Бэкапы (" + backups.size() + ")", sv, "Закрыть", null);
+                holder[0] = createGlassDialog(getString(R.string.dlg_backups_title, backups.size()), sv, getString(R.string.btn_close), null);
                 holder[0].show();
             });
         });
