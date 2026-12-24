@@ -297,4 +297,43 @@ public final class PrefsHelper {
             Log.w(TAG, "Failed to sync package set: " + setKey, t);
         }
     }
+
+    public static void addInstallHistory(
+            Context context, String pkg, String label, String version, String backend, boolean ok, String note) {
+        if (context == null) return;
+        try {
+            SharedPreferences p = prefs(context);
+            org.json.JSONArray old = new org.json.JSONArray(p.getString("install_history_json", "[]"));
+            org.json.JSONObject entry = new org.json.JSONObject()
+                    .put("pkg", pkg != null ? pkg : "")
+                    .put("label", label != null ? label : "")
+                    .put("ver", version != null ? version : "")
+                    .put("backend", backend != null ? backend : "")
+                    .put("ok", ok)
+                    .put("note", note != null && note.length() > 120 ? note.substring(0, 120) : (note != null ? note : ""))
+                    .put("ts", System.currentTimeMillis());
+            org.json.JSONArray next = new org.json.JSONArray();
+            next.put(entry);
+            int keep = Math.min(old.length(), 29);
+            for (int i = 0; i < keep; i++) {
+                next.put(old.getJSONObject(i));
+            }
+            p.edit().putString("install_history_json", next.toString()).apply();
+        } catch (Throwable t) {
+            Log.w(TAG, "Failed to save install history", t);
+        }
+    }
+
+    public static org.json.JSONArray getInstallHistory(Context context) {
+        try {
+            return new org.json.JSONArray(prefs(context).getString("install_history_json", "[]"));
+        } catch (Throwable t) {
+            return new org.json.JSONArray();
+        }
+    }
+
+    public static void clearInstallHistory(Context context) {
+        if (context == null) return;
+        prefs(context).edit().remove("install_history_json").apply();
+    }
 }

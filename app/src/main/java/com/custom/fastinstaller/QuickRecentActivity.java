@@ -243,6 +243,10 @@ public class QuickRecentActivity extends Activity {
     }
 
     private List<File> findRecentInstallables() {
+        return findRecentInstallables(6);
+    }
+
+    public static List<File> findRecentInstallables(int limit) {
         List<File> found = new ArrayList<>();
         File ext = Environment.getExternalStorageDirectory();
         if (ext == null) return found;
@@ -256,8 +260,8 @@ public class QuickRecentActivity extends Activity {
             collectFiles(dir, 0, found);
         }
         Collections.sort(found, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
-        if (found.size() > 6) {
-            return new ArrayList<>(found.subList(0, 6));
+        if (limit > 0 && found.size() > limit) {
+            return new ArrayList<>(found.subList(0, limit));
         }
         return found;
     }

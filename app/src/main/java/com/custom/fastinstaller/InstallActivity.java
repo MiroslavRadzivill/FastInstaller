@@ -90,6 +90,7 @@ public class InstallActivity extends Activity {
     private LinearLayout progressBox;
     private ProgressBar horizontalProgress;
     private TextView progressText;
+    private Button deleteApkBtn;
 
     private Button cancelBtn;
     private Button actionBtn;
@@ -430,6 +431,23 @@ public class InstallActivity extends Activity {
         progressText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         progressText.setPadding(0, dp(4), 0, 0);
         progressBox.addView(progressText);
+
+        deleteApkBtn = new Button(this);
+        deleteApkBtn.setText(R.string.btn_delete_apk);
+        deleteApkBtn.setContentDescription(getString(R.string.btn_delete_apk));
+        deleteApkBtn.setAllCaps(false);
+        deleteApkBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        deleteApkBtn.setTypeface(Typeface.DEFAULT_BOLD);
+        deleteApkBtn.setTextColor(Color.parseColor(isDark ? "#FF8A80" : "#DC2626"));
+        deleteApkBtn.setBackground(GlassUi.makeClearGlassPill(this, 18));
+        deleteApkBtn.setStateListAnimator(null);
+        deleteApkBtn.setVisibility(View.GONE);
+        GlassUi.attachSquish(deleteApkBtn);
+        LinearLayout.LayoutParams delLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(36));
+        delLp.topMargin = dp(8);
+        progressBox.addView(deleteApkBtn, delLp);
+
         contentBox.addView(progressBox);
 
         scrollView.addView(contentBox);
@@ -801,8 +819,76 @@ public class InstallActivity extends Activity {
         }
         pkgDetailsView.setText(det.toString());
 
+        // Highlight permission diff header when newly added permissions exist
+        if (isExisting && !pkg.addedPermissions.isEmpty()) {
+            boolean hasDanger = false;
+            for (String p : pkg.addedPermissions) {
+                if (p.contains("SMS") || p.contains("CONTACT") || p.contains("CAMERA")
+                        || p.contains("AUDIO") || p.contains("LOCATION") || p.contains("CALL_LOG")
+                        || p.contains("INSTALL_PACKAGES") || p.contains("ACCESSIBILITY") || p.contains("ALERT_WINDOW")) {
+                    hasDanger = true;
+                    break;
+                }
+            }
+            if (hasDanger) {
+                permDiffToggleView.setTextColor(Color.parseColor(isDark ? "#FBBF24" : "#B45309"));
+            }
+        }
+
+        // Optional SHA-256 check against clipboard (if user copied a 64-hex digest from GitHub/website)
+        final File hashFile = pkg.realFilePath != null ? new File(pkg.realFilePath) : pkg.sourceFile;
+        if (hashFile != null && hashFile.isFile()) {
+            String clipSha = readClipboardSha256();
+            if (clipSha != null) {
+                final String expected = clipSha;
+                executor.execute(() -> {
+                    String actual = computeFileSha256(hashFile);
+                    if (actual == null) return;
+                    final boolean match = actual.equalsIgnoreCase(expected);
+                    mainHandler.post(() -> {
+                        if (isFinishing() || isDestroyed()) return;
+                        signWarnView.setVisibility(View.VISIBLE);
+                        signWarnView.setTextColor(match ? GlassUi.success(isDark) : Color.parseColor(isDark ? "#FF6961" : "#D70015"));
+                        String base = signWarnView.getText() != null ? signWarnView.getText().toString() : "";
+                        String line = getString(match ? R.string.sha_clip_match : R.string.sha_clip_mismatch);
+                        signWarnView.setText(base.isEmpty() ? line : (base + "\n" + line));
+                    });
+                });
+            }
+        }
+
         deleteRow.setVisibility(pkg.realFilePath != null ? View.VISIBLE : View.GONE);
         backupRow.setVisibility(isExisting ? View.VISIBLE : View.GONE);
+    }
+
+    private String readClipboardSha256() {
+        try {
+            android.content.ClipboardManager cm = getSystemService(android.content.ClipboardManager.class);
+            if (cm == null || !cm.hasPrimaryClip() || cm.getPrimaryClip() == null || cm.getPrimaryClip().getItemCount() == 0) {
+                return null;
+            }
+            CharSequence cs = cm.getPrimaryClip().getItemAt(0).coerceToText(this);
+            if (cs == null) return null;
+            String s = cs.toString().trim().replaceAll("[^0-9a-fA-F]", "");
+            return s.length() == 64 && cs.toString().trim().matches("^[0-9a-fA-F:\\s]{64,95}$") ? s : null;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private static String computeFileSha256(File file) {
+        try (java.io.InputStream is = new java.io.FileInputStream(file)) {
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+            byte[] buf = new byte[65536];
+            int n;
+            while ((n = is.read(buf)) > 0) md.update(buf, 0, n);
+            byte[] dig = md.digest();
+            StringBuilder sb = new StringBuilder(64);
+            for (byte b : dig) sb.append(String.format(Locale.US, "%02x", b & 0xFF));
+            return sb.toString();
+        } catch (Throwable ignored) {
+            return null;
+        }
     }
 
     private int getQueueCount(PackageInspector.ParsedPackage pkg) {
@@ -859,6 +945,12 @@ public class InstallActivity extends Activity {
         boolean deleteAfter = parsedPkg.realFilePath != null && deleteSwitch.isChecked();
         boolean doBackup = backupSwitch.isChecked();
         int queueCount = getQueueCount(parsedPkg);
+        final String histPkg = parsedPkg.packageName;
+        final String histLabel = parsedPkg.appName;
+        final String histVer = parsedPkg.versionName;
+        final String histBackend = PrefsHelper.getInstallBackend(this);
+        final String apkRealPath = parsedPkg.realFilePath;
+        if (deleteApkBtn != null) deleteApkBtn.setVisibility(View.GONE);
 
         serviceListener = new InstallService.Listener() {
             @Override
@@ -870,6 +962,10 @@ public class InstallActivity extends Activity {
 
             @Override
             public void onSuccess(String message, String packageName) {
+                PrefsHelper.addInstallHistory(
+                        getApplicationContext(),
+                        packageName != null ? packageName : histPkg,
+                        histLabel, histVer, histBackend, true, message);
                 if (isFinishing() || isDestroyed()) return;
                 isInstalling = false;
                 isInstalled = true;
@@ -877,6 +973,23 @@ public class InstallActivity extends Activity {
                 cancelBtn.setText(R.string.btn_done);
                 progressText.setTextColor(GlassUi.success(isDark));
                 progressText.setText(message);
+
+                if (deleteApkBtn != null && !deleteAfter && apkRealPath != null) {
+                    File apkFile = new File(apkRealPath);
+                    if (apkFile.exists()) {
+                        deleteApkBtn.setVisibility(View.VISIBLE);
+                        deleteApkBtn.setOnClickListener(v -> {
+                            boolean deleted = apkFile.delete();
+                            if (deleted || !apkFile.exists()) {
+                                android.widget.Toast.makeText(
+                                        InstallActivity.this,
+                                        R.string.toast_apk_deleted,
+                                        android.widget.Toast.LENGTH_SHORT).show();
+                                deleteApkBtn.setVisibility(View.GONE);
+                            }
+                        });
+                    }
+                }
 
                 Intent launch = packageName != null
                         ? getPackageManager().getLaunchIntentForPackage(packageName)
@@ -888,10 +1001,13 @@ public class InstallActivity extends Activity {
                 } else {
                     actionBtn.setVisibility(View.GONE);
                 }
-                    }
+            }
 
             @Override
             public void onError(String message) {
+                PrefsHelper.addInstallHistory(
+                        getApplicationContext(),
+                        histPkg, histLabel, histVer, histBackend, false, message);
                 if (isFinishing() || isDestroyed()) return;
                 isInstalling = false;
                 handedOffToService = false;

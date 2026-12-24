@@ -91,7 +91,7 @@
     <string name="pref_dex_title">dex2oat ऑप्टिमाइज़ेशन</string>
     <string name="pref_user_title">इंस्टॉल प्रोफ़ाइल (--user)</string>
     <string name="sec_about">ऐप के बारे में</string>
-    <string name="about_title">फ़ास्ट इंस्टॉलर v2.5</string>
+    <string name="about_title">फ़ास्ट इंस्टॉलर v2.6</string>
     <string name="about_sub">लेखक: Neuromaniac • %1$s</string>
     <string name="spoof_active_fmt">सक्रिय: %1$s</string>
     <string name="toast_spoof_on">स्रोत स्पूफ़ चालू</string>
@@ -239,4 +239,24 @@
     <string name="wifi_web_uploading">अपलोड हो रहा है: </string>
     <string name="wifi_web_sent">फ़ोन पर भेज दिया गया! डायलॉग में इंस्टॉल की पुष्टि करें।</string>
     <string name="wifi_web_err">अपलोड त्रुटि</string>
+    <string name="sec_recent_files">हाल की फ़ाइलें</string>
+    <string name="recent_empty">Download में कोई हाल की APK/APKS/XAPK फ़ाइल नहीं मिली।</string>
+    <string name="btn_install_selected">चयनित इंस्टॉल करें (%1$d)</string>
+    <string name="btn_select_batch">चुनें</string>
+    <string name="sec_options_basic">सामान्य विकल्प</string>
+    <string name="sec_options_expert_closed">उन्नत विकल्प ▾</string>
+    <string name="sec_options_expert_open">उन्नत विकल्प ▴</string>
+    <string name="warn_expert_note">इन्हें तभी बदलें जब कारण जानते हों: डाउनग्रेड या test-only से डेटा प्रभावित हो सकता है।</string>
+    <string name="main_tool_history">इतिहास</string>
+    <string name="history_title">इंस्टॉल इतिहास</string>
+    <string name="history_empty">अभी कोई इंस्टॉल रिकॉर्ड नहीं है।</string>
+    <string name="wifi_pin_label">PIN: %1$s  •  10 मिनट में बंद</string>
+    <string name="wifi_timeout_stopped">10 मिनट बाद सर्वर अपने आप बंद हो गया</string>
+    <string name="wifi_copy_url">URL कॉपी करें</string>
+    <string name="sha_clip_match">✓ SHA-256 क्लिपबोर्ड से मेल खाता है</string>
+    <string name="sha_clip_mismatch">✕ SHA-256 क्लिपबोर्ड से मेल नहीं खाता!</string>
+    <string name="btn_delete_apk">APK हटाएँ</string>
+    <string name="toast_apk_deleted">APK फ़ाइल हटा दी गई</string>
+    <string name="btn_clear">साफ़ करें</string>
+    <string name="toast_url_copied">URL कॉपी किया गया</string>
 </resources>

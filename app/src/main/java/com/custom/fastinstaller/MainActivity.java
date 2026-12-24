@@ -2,10 +2,13 @@ package com.custom.fastinstaller;
 
 import android.app.Activity;
 import android.app.Dialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
@@ -18,6 +21,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
 import android.text.Editable;
+import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -27,6 +31,7 @@ import android.view.Window;
 import android.view.WindowManager;
 import android.widget.BaseAdapter;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
@@ -39,11 +44,17 @@ import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.InputStreamReader;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Date;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -65,8 +76,18 @@ public class MainActivity extends Activity {
 
     private TextView lspBadge;
     private TextView shizukuStatusView;
+    private final LinearLayout[] tabWraps = new LinearLayout[3];
+    private final ImageView[] tabIcons = new ImageView[3];
     private final TextView[] tabButtons = new TextView[3];
     private final View[] tabContainers = new View[3];
+
+    private LinearLayout recentListBox;
+    private Button recentInstallBatchBtn;
+    private Button recentQueueToggleBtn;
+    private boolean recentSelectMode = false;
+    private final Set<String> selectedRecentPaths = new HashSet<>();
+    private final List<File> cachedRecentFiles = new ArrayList<>();
+    private boolean expertOptionsExpanded = false;
 
     private final List<AppEntry> allApps = new ArrayList<>();
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
@@ -128,6 +149,7 @@ public class MainActivity extends Activity {
         super.onResume();
         refreshLspBadge();
         refreshShizukuStatus();
+        loadRecentFiles();
         if (excludeAdapter != null) excludeAdapter.notifyDataSetChanged();
     }
 
@@ -220,18 +242,40 @@ public class MainActivity extends Activity {
         tabBar.setPadding(dp(5), dp(5), dp(5), dp(5));
 
         String[] tabNames = {getString(R.string.tab_install), getString(R.string.tab_settings), getString(R.string.tab_source)};
+        int[] tabIconRes = {R.drawable.ic_tab_install, R.drawable.ic_tab_settings, R.drawable.ic_tab_source};
         for (int i = 0; i < 3; i++) {
             final int idx = i;
+            LinearLayout wrap = new LinearLayout(this);
+            wrap.setOrientation(LinearLayout.VERTICAL);
+            wrap.setGravity(Gravity.CENTER);
+            wrap.setPadding(dp(6), dp(8), dp(6), dp(8));
+            wrap.setContentDescription(tabNames[i]);
+            wrap.setFocusable(true);
+
+            ImageView icon = new ImageView(this);
+            icon.setImageResource(tabIconRes[i]);
+            icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            wrap.addView(icon, new LinearLayout.LayoutParams(dp(20), dp(20)));
+
             TextView tb = new TextView(this);
             tb.setText(tabNames[i]);
             tb.setGravity(Gravity.CENTER);
-            tb.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            tb.setSingleLine(true);
+            tb.setEllipsize(TextUtils.TruncateAt.END);
+            tb.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
             tb.setTypeface(Typeface.DEFAULT_BOLD);
-            tb.setPadding(dp(6), dp(11), dp(6), dp(11));
-            GlassUi.attachSquish(tb);
-            tb.setOnClickListener(v -> selectTab(idx));
+            tb.setPadding(0, dp(2), 0, 0);
+            tb.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            wrap.addView(tb, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+            GlassUi.attachSquish(wrap);
+            wrap.setOnClickListener(v -> selectTab(idx));
+            tabWraps[i] = wrap;
+            tabIcons[i] = icon;
             tabButtons[i] = tb;
-            tabBar.addView(tb, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            tabBar.addView(wrap, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         }
         floatingNavWrap.addView(tabBar, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -247,8 +291,13 @@ public class MainActivity extends Activity {
         for (int i = 0; i < 3; i++) {
             boolean sel = (i == index);
             tabContainers[i].setVisibility(sel ? View.VISIBLE : View.GONE);
-            tabButtons[i].setTextColor(sel ? Color.WHITE : textSecondary);
-            tabButtons[i].setBackground(sel ? GlassUi.makeTintedGlassPill(this, 22) : null);
+            int color = sel ? Color.WHITE : textSecondary;
+            tabButtons[i].setTextColor(color);
+            if (tabIcons[i] != null) tabIcons[i].setColorFilter(color);
+            if (tabWraps[i] != null) {
+                tabWraps[i].setSelected(sel);
+                tabWraps[i].setBackground(sel ? GlassUi.makeTintedGlassPill(this, 22) : null);
+            }
         }
     }
 
@@ -256,6 +305,7 @@ public class MainActivity extends Activity {
         if (lspBadge == null) return;
         boolean connected = PrefsHelper.isLspConnected();
         lspBadge.setText(connected ? R.string.lsp_active : R.string.lsp_inactive);
+        lspBadge.setContentDescription(getString(connected ? R.string.lsp_active : R.string.lsp_inactive));
         lspBadge.setTextColor(connected ? GlassUi.success(isDark) : GlassUi.danger(isDark));
         int bg = connected ? (isDark ? 0x2634D399 : 0x20059669) : (isDark ? 0x26F87171 : 0x20DC2626);
         int stroke = connected ? (isDark ? 0x5534D399 : 0x44059669) : (isDark ? 0x55F87171 : 0x44DC2626);
@@ -276,6 +326,7 @@ public class MainActivity extends Activity {
         LinearLayout pickCard = makeGlassSection();
         Button pickBtn = new Button(this);
         pickBtn.setText(R.string.main_pick_file);
+        pickBtn.setContentDescription(getString(R.string.main_pick_file));
         pickBtn.setAllCaps(false);
         pickBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         pickBtn.setTypeface(Typeface.DEFAULT_BOLD);
@@ -295,18 +346,82 @@ public class MainActivity extends Activity {
         pickHint.setPadding(0, dp(10), 0, 0);
         pickCard.addView(pickHint);
 
-        LinearLayout quickRow = new LinearLayout(this);
-        quickRow.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams qLp = new LinearLayout.LayoutParams(
+        LinearLayout quickRow1 = new LinearLayout(this);
+        quickRow1.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams qLp1 = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        qLp.topMargin = dp(12);
+        qLp1.topMargin = dp(12);
+        quickRow1.addView(makeQuickToolBtn("Wi-Fi", v -> showWifiReceiverDialog()), makeRowWeightLp(0, 4));
+        quickRow1.addView(makeQuickToolBtn(getString(R.string.main_tool_backups), v -> showBackupsDialog()), makeRowWeightLp(4, 0));
+        pickCard.addView(quickRow1, qLp1);
 
-        quickRow.addView(makeQuickToolBtn("Wi-Fi", v -> showWifiReceiverDialog()), makeRowWeightLp(0, 4));
-        quickRow.addView(makeQuickToolBtn(getString(R.string.main_tool_backups), v -> showBackupsDialog()), makeRowWeightLp(4, 4));
-        quickRow.addView(makeQuickToolBtn(getString(R.string.main_tool_cache), v -> clearInstallerCache()), makeRowWeightLp(4, 0));
+        LinearLayout quickRow2 = new LinearLayout(this);
+        quickRow2.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams qLp2 = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        qLp2.topMargin = dp(8);
+        quickRow2.addView(makeQuickToolBtn(getString(R.string.main_tool_history), v -> showHistoryDialog()), makeRowWeightLp(0, 4));
+        quickRow2.addView(makeQuickToolBtn(getString(R.string.main_tool_cache), v -> clearInstallerCache()), makeRowWeightLp(4, 0));
+        pickCard.addView(quickRow2, qLp2);
 
-        pickCard.addView(quickRow, qLp);
         col.addView(pickCard);
+
+        // Recent APKs Card (1-tap install + Queue batch mode)
+        LinearLayout recentCard = makeGlassSection();
+        LinearLayout recentHeader = new LinearLayout(this);
+        recentHeader.setOrientation(LinearLayout.HORIZONTAL);
+        recentHeader.setGravity(Gravity.CENTER_VERTICAL);
+
+        TextView recentTitle = new TextView(this);
+        recentTitle.setText(getString(R.string.sec_recent_files).toUpperCase(Locale.ROOT));
+        recentTitle.setTextColor(accentColor);
+        recentTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        recentTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        recentTitle.setLetterSpacing(0.06f);
+        recentHeader.addView(recentTitle, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        recentQueueToggleBtn = new Button(this);
+        recentQueueToggleBtn.setText(R.string.btn_select_batch);
+        recentQueueToggleBtn.setContentDescription(getString(R.string.btn_select_batch));
+        recentQueueToggleBtn.setAllCaps(false);
+        recentQueueToggleBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        recentQueueToggleBtn.setTypeface(Typeface.DEFAULT_BOLD);
+        recentQueueToggleBtn.setTextColor(accentColor);
+        recentQueueToggleBtn.setBackground(GlassUi.makeClearGlassPill(this, 14));
+        recentQueueToggleBtn.setStateListAnimator(null);
+        recentQueueToggleBtn.setPadding(dp(10), 0, dp(10), 0);
+        recentQueueToggleBtn.setOnClickListener(v -> {
+            recentSelectMode = !recentSelectMode;
+            if (!recentSelectMode) selectedRecentPaths.clear();
+            renderRecentFiles();
+        });
+        recentHeader.addView(recentQueueToggleBtn, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(28)));
+        recentCard.addView(recentHeader);
+
+        recentListBox = new LinearLayout(this);
+        recentListBox.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams rlLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rlLp.topMargin = dp(6);
+        recentCard.addView(recentListBox, rlLp);
+
+        recentInstallBatchBtn = new Button(this);
+        recentInstallBatchBtn.setAllCaps(false);
+        recentInstallBatchBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        recentInstallBatchBtn.setTypeface(Typeface.DEFAULT_BOLD);
+        recentInstallBatchBtn.setTextColor(Color.WHITE);
+        recentInstallBatchBtn.setBackground(GlassUi.makeTintedGlassPill(this, 18));
+        recentInstallBatchBtn.setStateListAnimator(null);
+        recentInstallBatchBtn.setVisibility(View.GONE);
+        GlassUi.attachSquish(recentInstallBatchBtn);
+        recentInstallBatchBtn.setOnClickListener(v -> launchSelectedRecentBatch());
+        LinearLayout.LayoutParams rbLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(40));
+        rbLp.topMargin = dp(10);
+        recentCard.addView(recentInstallBatchBtn, rbLp);
+        col.addView(recentCard);
+        loadRecentFiles();
 
         // System & Interception Card
         LinearLayout interceptCard = makeGlassSection();
@@ -379,6 +494,7 @@ public class MainActivity extends Activity {
     private Button makeQuickToolBtn(String label, View.OnClickListener listener) {
         Button btn = new Button(this);
         btn.setText(label);
+        btn.setContentDescription(label);
         btn.setAllCaps(false);
         btn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         btn.setTypeface(Typeface.DEFAULT_BOLD);
@@ -408,77 +524,111 @@ public class MainActivity extends Activity {
         col.setPadding(0, 0, 0, dp(96));
 
         SharedPreferences prefs = PrefsHelper.prefs(this);
+        int warnColor = isDark ? Color.parseColor("#FBBF24") : Color.parseColor("#B45309");
 
-        // Card 1: Core Install Flags
-        LinearLayout flagsCard = makeGlassSection();
-        addSectionTitle(flagsCard, getString(R.string.sec_flags));
-
-        Switch spoofSw = makeSwitch(PrefsHelper.isSpoofPlayStore(this));
-        spoofSw.setOnCheckedChangeListener((b, c) -> prefs.edit().putBoolean(PrefsHelper.KEY_SPOOF_PLAY_STORE, c).apply());
-        flagsCard.addView(makeSwitchRow(getString(R.string.pref_spoof_title), getString(R.string.pref_spoof_sub), spoofSw));
-        flagsCard.addView(makeSeparator());
-
-        Switch downgradeSw = makeSwitch(PrefsHelper.isAllowDowngrade(this));
-        downgradeSw.setOnCheckedChangeListener((b, c) -> prefs.edit().putBoolean(PrefsHelper.KEY_ALLOW_DOWNGRADE, c).apply());
-        flagsCard.addView(makeSwitchRow(getString(R.string.pref_downgrade_title), getString(R.string.pref_downgrade_sub), downgradeSw));
-        flagsCard.addView(makeSeparator());
+        // Card 1: Common Options (Google Play spoof lives solely on the Source tab)
+        LinearLayout basicCard = makeGlassSection();
+        addSectionTitle(basicCard, getString(R.string.sec_options_basic));
 
         Switch grantSw = makeSwitch(PrefsHelper.isGrantPermissions(this));
         grantSw.setOnCheckedChangeListener((b, c) -> prefs.edit().putBoolean(PrefsHelper.KEY_GRANT_PERMISSIONS, c).apply());
-        flagsCard.addView(makeSwitchRow(getString(R.string.pref_grant_title), getString(R.string.pref_grant_sub), grantSw));
-        flagsCard.addView(makeSeparator());
+        basicCard.addView(makeSwitchRow(getString(R.string.pref_grant_title), getString(R.string.pref_grant_sub), grantSw));
+        basicCard.addView(makeSeparator());
 
         Switch delSw = makeSwitch(PrefsHelper.isDeleteAfter(this));
         delSw.setOnCheckedChangeListener((b, c) -> prefs.edit().putBoolean(PrefsHelper.KEY_DELETE_AFTER, c).apply());
-        flagsCard.addView(makeSwitchRow(getString(R.string.pref_delete_title), null, delSw));
-        flagsCard.addView(makeSeparator());
-
-        Switch testOnlySw = makeSwitch(PrefsHelper.isTestOnly(this));
-        testOnlySw.setOnCheckedChangeListener((b, c) -> prefs.edit().putBoolean(PrefsHelper.KEY_TEST_ONLY, c).apply());
-        flagsCard.addView(makeSwitchRow(getString(R.string.pref_test_only_title), getString(R.string.pref_test_only_sub), testOnlySw));
-        flagsCard.addView(makeSeparator());
-
-        Switch dontKillSw = makeSwitch(PrefsHelper.isDontKill(this));
-        dontKillSw.setOnCheckedChangeListener((b, c) -> prefs.edit().putBoolean(PrefsHelper.KEY_DONT_KILL, c).apply());
-        flagsCard.addView(makeSwitchRow(getString(R.string.pref_dont_kill_title), getString(R.string.pref_dont_kill_sub), dontKillSw));
-        flagsCard.addView(makeSeparator());
-
-        Switch ownerSw = makeSwitch(PrefsHelper.isUpdateOwnership(this));
-        ownerSw.setOnCheckedChangeListener((b, c) -> prefs.edit().putBoolean(PrefsHelper.KEY_UPDATE_OWNERSHIP, c).apply());
-        flagsCard.addView(makeSwitchRow(getString(R.string.pref_owner_title), getString(R.string.pref_owner_sub), ownerSw));
-        col.addView(flagsCard);
-
-        // Card 2: Advanced Features
-        LinearLayout advCard = makeGlassSection();
-        addSectionTitle(advCard, getString(R.string.sec_advanced));
+        basicCard.addView(makeSwitchRow(getString(R.string.pref_delete_title), null, delSw));
+        basicCard.addView(makeSeparator());
 
         Switch backupSw = makeSwitch(PrefsHelper.isBackupBeforeUpdate(this));
         backupSw.setOnCheckedChangeListener((b, c) -> prefs.edit().putBoolean(PrefsHelper.KEY_BACKUP_BEFORE_UPDATE, c).apply());
-        advCard.addView(makeSwitchRow(
+        basicCard.addView(makeSwitchRow(
                 getString(R.string.pref_backup_title),
                 getString(R.string.pref_backup_sub),
                 backupSw));
-        advCard.addView(makeSeparator());
+        basicCard.addView(makeSeparator());
 
         Switch batchSw = makeSwitch(PrefsHelper.isBatchArchive(this));
         batchSw.setOnCheckedChangeListener((b, c) -> prefs.edit().putBoolean(PrefsHelper.KEY_BATCH_ARCHIVE, c).apply());
-        advCard.addView(makeSwitchRow(
+        basicCard.addView(makeSwitchRow(
                 getString(R.string.pref_queue_title),
                 getString(R.string.pref_queue_sub),
                 batchSw));
-        advCard.addView(makeSeparator());
+        basicCard.addView(makeSeparator());
 
         Switch hyperosSw = makeSwitch(PrefsHelper.isHyperosFallback(this));
         hyperosSw.setOnCheckedChangeListener((b, c) -> prefs.edit().putBoolean(PrefsHelper.KEY_HYPEROS_FALLBACK, c).apply());
-        advCard.addView(makeSwitchRow(
+        basicCard.addView(makeSwitchRow(
                 getString(R.string.pref_hyperos_title),
                 getString(R.string.pref_hyperos_sub),
                 hyperosSw));
-        advCard.addView(makeSeparator());
+        col.addView(basicCard);
+
+        // Card 2: Collapsible Advanced / Expert Options
+        LinearLayout expertCard = makeGlassSection();
+        TextView expertHeader = new TextView(this);
+        expertHeader.setText(getString(expertOptionsExpanded
+                ? R.string.sec_options_expert_open
+                : R.string.sec_options_expert_closed).toUpperCase(Locale.ROOT));
+        expertHeader.setContentDescription(expertHeader.getText());
+        expertHeader.setTextColor(warnColor);
+        expertHeader.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        expertHeader.setTypeface(Typeface.DEFAULT_BOLD);
+        expertHeader.setLetterSpacing(0.06f);
+        expertHeader.setPadding(0, dp(2), 0, dp(2));
+        expertCard.addView(expertHeader);
+
+        LinearLayout expertBody = new LinearLayout(this);
+        expertBody.setOrientation(LinearLayout.VERTICAL);
+        expertBody.setVisibility(expertOptionsExpanded ? View.VISIBLE : View.GONE);
+        expertBody.setPadding(0, dp(8), 0, 0);
+
+        expertHeader.setOnClickListener(v -> {
+            expertOptionsExpanded = !expertOptionsExpanded;
+            expertBody.setVisibility(expertOptionsExpanded ? View.VISIBLE : View.GONE);
+            String label = getString(expertOptionsExpanded
+                    ? R.string.sec_options_expert_open
+                    : R.string.sec_options_expert_closed).toUpperCase(Locale.ROOT);
+            expertHeader.setText(label);
+            expertHeader.setContentDescription(label);
+        });
+
+        TextView warnNote = new TextView(this);
+        warnNote.setText(R.string.warn_expert_note);
+        warnNote.setTextColor(warnColor);
+        warnNote.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        warnNote.setPadding(dp(10), dp(8), dp(10), dp(8));
+        warnNote.setBackground(GlassUi.makeBadgePill(
+                this, isDark ? 0x22F59E0B : 0x18D97706, isDark ? 0x55F59E0B : 0x44D97706, 12));
+        LinearLayout.LayoutParams wnLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        wnLp.bottomMargin = dp(8);
+        expertBody.addView(warnNote, wnLp);
+
+        Switch downgradeSw = makeSwitch(PrefsHelper.isAllowDowngrade(this));
+        downgradeSw.setOnCheckedChangeListener((b, c) -> prefs.edit().putBoolean(PrefsHelper.KEY_ALLOW_DOWNGRADE, c).apply());
+        expertBody.addView(makeSwitchRow(getString(R.string.pref_downgrade_title), getString(R.string.pref_downgrade_sub), downgradeSw, warnColor));
+        expertBody.addView(makeSeparator());
+
+        Switch testOnlySw = makeSwitch(PrefsHelper.isTestOnly(this));
+        testOnlySw.setOnCheckedChangeListener((b, c) -> prefs.edit().putBoolean(PrefsHelper.KEY_TEST_ONLY, c).apply());
+        expertBody.addView(makeSwitchRow(getString(R.string.pref_test_only_title), getString(R.string.pref_test_only_sub), testOnlySw, warnColor));
+        expertBody.addView(makeSeparator());
+
+        Switch dontKillSw = makeSwitch(PrefsHelper.isDontKill(this));
+        dontKillSw.setOnCheckedChangeListener((b, c) -> prefs.edit().putBoolean(PrefsHelper.KEY_DONT_KILL, c).apply());
+        expertBody.addView(makeSwitchRow(getString(R.string.pref_dont_kill_title), getString(R.string.pref_dont_kill_sub), dontKillSw));
+        expertBody.addView(makeSeparator());
+
+        Switch ownerSw = makeSwitch(PrefsHelper.isUpdateOwnership(this));
+        ownerSw.setOnCheckedChangeListener((b, c) -> prefs.edit().putBoolean(PrefsHelper.KEY_UPDATE_OWNERSHIP, c).apply());
+        expertBody.addView(makeSwitchRow(getString(R.string.pref_owner_title), getString(R.string.pref_owner_sub), ownerSw));
+        expertBody.addView(makeSeparator());
 
         LinearLayout dexRow = new LinearLayout(this);
         dexRow.setOrientation(LinearLayout.VERTICAL);
         dexRow.setPadding(0, dp(8), 0, dp(6));
+        dexRow.setContentDescription(getString(R.string.pref_dex_title));
         TextView dexTitle = new TextView(this);
         dexTitle.setText(R.string.pref_dex_title);
         dexTitle.setTextColor(textPrimary);
@@ -492,12 +642,13 @@ public class MainActivity extends Activity {
         dexSub.setPadding(0, dp(2), 0, 0);
         dexRow.addView(dexSub);
         dexRow.setOnClickListener(v -> showDexoptModeDialog(dexSub));
-        advCard.addView(dexRow);
-        advCard.addView(makeSeparator());
+        expertBody.addView(dexRow);
+        expertBody.addView(makeSeparator());
 
         LinearLayout userRow = new LinearLayout(this);
         userRow.setOrientation(LinearLayout.VERTICAL);
         userRow.setPadding(0, dp(8), 0, dp(6));
+        userRow.setContentDescription(getString(R.string.pref_user_title));
         TextView userTitle = new TextView(this);
         userTitle.setText(R.string.pref_user_title);
         userTitle.setTextColor(textPrimary);
@@ -511,9 +662,10 @@ public class MainActivity extends Activity {
         userSub.setPadding(0, dp(2), 0, 0);
         userRow.addView(userSub);
         userRow.setOnClickListener(v -> showUserProfileDialog(userSub));
-        advCard.addView(userRow);
+        expertBody.addView(userRow);
 
-        col.addView(advCard);
+        expertCard.addView(expertBody);
+        col.addView(expertCard);
 
         LinearLayout aboutCard = makeGlassSection();
         addSectionTitle(aboutCard, getString(R.string.sec_about));
@@ -798,16 +950,21 @@ public class MainActivity extends Activity {
     }
 
     private View makeSwitchRow(String title, String subtitle, Switch sw) {
+        return makeSwitchRow(title, subtitle, sw, textPrimary);
+    }
+
+    private View makeSwitchRow(String title, String subtitle, Switch sw, int titleColor) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(0, dp(6), 0, dp(6));
+        row.setContentDescription(subtitle != null && !subtitle.isEmpty() ? title + ". " + subtitle : title);
 
         LinearLayout textCol = new LinearLayout(this);
         textCol.setOrientation(LinearLayout.VERTICAL);
         TextView tv = new TextView(this);
         tv.setText(title);
-        tv.setTextColor(textPrimary);
+        tv.setTextColor(titleColor);
         tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         textCol.addView(tv);
 
@@ -821,6 +978,7 @@ public class MainActivity extends Activity {
         }
 
         row.addView(textCol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        sw.setContentDescription(title);
         LinearLayout.LayoutParams swLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         swLp.leftMargin = dp(10);
@@ -1145,6 +1303,283 @@ public class MainActivity extends Activity {
         holder[0].show();
     }
 
+    private void loadRecentFiles() {
+        if (recentListBox == null) return;
+        executor.execute(() -> {
+            List<File> found = QuickRecentActivity.findRecentInstallables(6);
+            mainHandler.post(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                cachedRecentFiles.clear();
+                cachedRecentFiles.addAll(found);
+                Set<String> existing = new HashSet<>();
+                for (File f : found) existing.add(f.getAbsolutePath());
+                selectedRecentPaths.retainAll(existing);
+                renderRecentFiles();
+            });
+        });
+    }
+
+    private void renderRecentFiles() {
+        if (recentListBox == null) return;
+        recentListBox.removeAllViews();
+
+        if (recentQueueToggleBtn != null) {
+            recentQueueToggleBtn.setTextColor(recentSelectMode ? Color.WHITE : accentColor);
+            recentQueueToggleBtn.setBackground(recentSelectMode
+                    ? GlassUi.makeTintedGlassPill(this, 14)
+                    : GlassUi.makeClearGlassPill(this, 14));
+            recentQueueToggleBtn.setVisibility(cachedRecentFiles.isEmpty() ? View.GONE : View.VISIBLE);
+        }
+
+        if (cachedRecentFiles.isEmpty()) {
+            TextView empty = new TextView(this);
+            empty.setText(R.string.recent_empty);
+            empty.setTextColor(textSecondary);
+            empty.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+            empty.setPadding(0, dp(4), 0, dp(2));
+            recentListBox.addView(empty);
+            if (recentInstallBatchBtn != null) recentInstallBatchBtn.setVisibility(View.GONE);
+            return;
+        }
+
+        for (int i = 0; i < cachedRecentFiles.size(); i++) {
+            final File f = cachedRecentFiles.get(i);
+            final String path = f.getAbsolutePath();
+            if (i > 0) recentListBox.addView(makeSeparator());
+
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(0, dp(7), 0, dp(7));
+            String folder = f.getParentFile() != null ? f.getParentFile().getName() : "";
+            String meta = formatFileSize(f.length()) + (folder.isEmpty() ? "" : "  •  " + folder);
+            row.setContentDescription(f.getName() + ", " + meta);
+
+            if (recentSelectMode) {
+                CheckBox cb = new CheckBox(this);
+                cb.setChecked(selectedRecentPaths.contains(path));
+                cb.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                cb.setOnCheckedChangeListener((b, checked) -> {
+                    if (checked) selectedRecentPaths.add(path);
+                    else selectedRecentPaths.remove(path);
+                    updateRecentBatchButton();
+                });
+                row.addView(cb, new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            }
+
+            LinearLayout info = new LinearLayout(this);
+            info.setOrientation(LinearLayout.VERTICAL);
+            TextView name = new TextView(this);
+            name.setText(f.getName());
+            name.setTextColor(textPrimary);
+            name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            name.setTypeface(Typeface.DEFAULT_BOLD);
+            name.setSingleLine(true);
+            name.setEllipsize(TextUtils.TruncateAt.MIDDLE);
+            info.addView(name);
+
+            TextView sub = new TextView(this);
+            sub.setText(meta);
+            sub.setTextColor(textSecondary);
+            sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+            sub.setPadding(0, dp(1), 0, 0);
+            info.addView(sub);
+
+            row.addView(info, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            if (!recentSelectMode) {
+                TextView arrow = new TextView(this);
+                arrow.setText("›");
+                arrow.setTextColor(accentColor);
+                arrow.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
+                arrow.setPadding(dp(8), 0, dp(2), 0);
+                arrow.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                row.addView(arrow);
+            }
+
+            row.setOnClickListener(v -> {
+                if (recentSelectMode) {
+                    if (selectedRecentPaths.contains(path)) selectedRecentPaths.remove(path);
+                    else selectedRecentPaths.add(path);
+                    renderRecentFiles();
+                } else {
+                    Intent install = new Intent(MainActivity.this, InstallActivity.class);
+                    install.setAction(Intent.ACTION_VIEW);
+                    install.setData(Uri.fromFile(f));
+                    startActivity(install);
+                }
+            });
+            recentListBox.addView(row);
+        }
+        updateRecentBatchButton();
+    }
+
+    private void updateRecentBatchButton() {
+        if (recentInstallBatchBtn == null) return;
+        int count = selectedRecentPaths.size();
+        if (recentSelectMode && count > 0) {
+            recentInstallBatchBtn.setVisibility(View.VISIBLE);
+            recentInstallBatchBtn.setText(getString(R.string.btn_install_selected, count));
+            recentInstallBatchBtn.setContentDescription(recentInstallBatchBtn.getText());
+        } else {
+            recentInstallBatchBtn.setVisibility(View.GONE);
+        }
+    }
+
+    private void launchSelectedRecentBatch() {
+        ArrayList<Uri> uris = new ArrayList<>();
+        for (File f : cachedRecentFiles) {
+            if (selectedRecentPaths.contains(f.getAbsolutePath()) && f.exists()) {
+                uris.add(Uri.fromFile(f));
+            }
+        }
+        if (uris.isEmpty()) return;
+        Intent install = new Intent(this, InstallActivity.class);
+        if (uris.size() == 1) {
+            install.setAction(Intent.ACTION_VIEW);
+            install.setData(uris.get(0));
+        } else {
+            install.setAction(Intent.ACTION_SEND_MULTIPLE);
+            install.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
+        }
+        recentSelectMode = false;
+        selectedRecentPaths.clear();
+        renderRecentFiles();
+        startActivity(install);
+    }
+
+    private String formatFileSize(long bytes) {
+        if (bytes < 1024 * 1024) {
+            return getString(R.string.unit_kb, bytes / 1024.0);
+        }
+        return getString(R.string.unit_mb, bytes / (1024.0 * 1024.0));
+    }
+
+    private void showHistoryDialog() {
+        JSONArray hist = PrefsHelper.getInstallHistory(this);
+        if (hist.length() == 0) {
+            Toast.makeText(this, R.string.history_empty, Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        LinearLayout outer = new LinearLayout(this);
+        outer.setOrientation(LinearLayout.VERTICAL);
+
+        ScrollView sv = new ScrollView(this);
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        list.setBackground(GlassUi.makeSubSurface(this, 16));
+        list.setPadding(dp(12), dp(6), dp(12), dp(6));
+
+        SimpleDateFormat sdf = new SimpleDateFormat("dd.MM HH:mm", Locale.getDefault());
+        PackageManager pm = getPackageManager();
+        Dialog[] holder = new Dialog[1];
+
+        for (int i = 0; i < hist.length(); i++) {
+            JSONObject obj = hist.optJSONObject(i);
+            if (obj == null) continue;
+            if (i > 0) list.addView(makeSeparator());
+
+            String pkg = obj.optString("pkg", "");
+            String label = obj.optString("label", "");
+            String ver = obj.optString("ver", "");
+            String backend = obj.optString("backend", "");
+            boolean ok = obj.optBoolean("ok", false);
+            long ts = obj.optLong("ts", 0L);
+
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(0, dp(8), 0, dp(8));
+
+            TextView badge = new TextView(this);
+            badge.setText(ok ? "✓" : "✕");
+            badge.setTextColor(ok ? GlassUi.success(isDark) : GlassUi.danger(isDark));
+            badge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+            badge.setTypeface(Typeface.DEFAULT_BOLD);
+            badge.setPadding(0, 0, dp(8), 0);
+            badge.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            row.addView(badge);
+
+            LinearLayout info = new LinearLayout(this);
+            info.setOrientation(LinearLayout.VERTICAL);
+            TextView titleTv = new TextView(this);
+            titleTv.setText(label.isEmpty() ? pkg : label);
+            titleTv.setTextColor(textPrimary);
+            titleTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            titleTv.setTypeface(Typeface.DEFAULT_BOLD);
+            titleTv.setSingleLine(true);
+            titleTv.setEllipsize(TextUtils.TruncateAt.END);
+            info.addView(titleTv);
+
+            StringBuilder meta = new StringBuilder();
+            if (!ver.isEmpty()) meta.append("v").append(ver);
+            if (!backend.isEmpty()) {
+                if (meta.length() > 0) meta.append(" • ");
+                meta.append(backend);
+            }
+            if (ts > 0) {
+                if (meta.length() > 0) meta.append(" • ");
+                meta.append(sdf.format(new Date(ts)));
+            }
+            TextView metaTv = new TextView(this);
+            metaTv.setText(meta.toString());
+            metaTv.setTextColor(textSecondary);
+            metaTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+            info.addView(metaTv);
+
+            row.addView(info, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            Intent launch = (!pkg.isEmpty() && ok) ? pm.getLaunchIntentForPackage(pkg) : null;
+            if (launch != null) {
+                Button openBtn = new Button(this);
+                openBtn.setText(R.string.btn_open);
+                openBtn.setContentDescription(getString(R.string.btn_open) + " " + titleTv.getText());
+                openBtn.setAllCaps(false);
+                openBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+                openBtn.setTypeface(Typeface.DEFAULT_BOLD);
+                openBtn.setTextColor(Color.WHITE);
+                openBtn.setBackground(GlassUi.makeTintedGlassPill(this, 14));
+                openBtn.setStateListAnimator(null);
+                openBtn.setPadding(dp(10), 0, dp(10), 0);
+                openBtn.setOnClickListener(v -> {
+                    if (holder[0] != null) holder[0].dismiss();
+                    startActivity(launch);
+                });
+                row.addView(openBtn, new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, dp(30)));
+            }
+            list.addView(row);
+        }
+
+        sv.addView(list);
+        int maxH = (int) (getResources().getDisplayMetrics().heightPixels * 0.50f);
+        outer.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, maxH));
+
+        Button clearBtn = new Button(this);
+        clearBtn.setText(R.string.btn_clear);
+        clearBtn.setContentDescription(getString(R.string.btn_clear));
+        clearBtn.setAllCaps(false);
+        clearBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        clearBtn.setTypeface(Typeface.DEFAULT_BOLD);
+        clearBtn.setTextColor(GlassUi.danger(isDark));
+        clearBtn.setBackground(GlassUi.makeClearGlassPill(this, 16));
+        clearBtn.setStateListAnimator(null);
+        clearBtn.setOnClickListener(v -> {
+            PrefsHelper.clearInstallHistory(this);
+            if (holder[0] != null) holder[0].dismiss();
+            Toast.makeText(this, R.string.history_empty, Toast.LENGTH_SHORT).show();
+        });
+        LinearLayout.LayoutParams clrLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(36));
+        clrLp.topMargin = dp(8);
+        outer.addView(clearBtn, clrLp);
+
+        holder[0] = createGlassDialog(getString(R.string.history_title), outer, getString(R.string.btn_close), null);
+        holder[0].show();
+    }
+
     private void showWifiReceiverDialog() {
         if (wifiServer != null) {
             wifiServer.stop();
@@ -1152,17 +1587,40 @@ public class MainActivity extends Activity {
         }
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER_HORIZONTAL);
         box.setBackground(GlassUi.makeSubSurface(this, 16));
         box.setPadding(dp(16), dp(14), dp(16), dp(14));
+
+        FrameLayout qrWrap = new FrameLayout(this);
+        qrWrap.setBackground(GlassUi.makeBadgePill(this, Color.WHITE, 0x22000000, 14));
+        qrWrap.setPadding(dp(10), dp(10), dp(10), dp(10));
+        qrWrap.setVisibility(View.GONE);
+        ImageView qrView = new ImageView(this);
+        qrView.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        qrView.setContentDescription(getString(R.string.wifi_dialog_title));
+        qrWrap.addView(qrView, new FrameLayout.LayoutParams(dp(196), dp(196)));
+        LinearLayout.LayoutParams qrLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        qrLp.bottomMargin = dp(10);
+        box.addView(qrWrap, qrLp);
 
         TextView urlView = new TextView(this);
         urlView.setText(R.string.wifi_starting);
         urlView.setTextColor(accentColor);
-        urlView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        urlView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
         urlView.setTypeface(Typeface.DEFAULT_BOLD);
         urlView.setGravity(Gravity.CENTER);
-        urlView.setPadding(0, dp(4), 0, dp(8));
+        urlView.setPadding(0, dp(2), 0, dp(4));
         box.addView(urlView);
+
+        TextView pinView = new TextView(this);
+        pinView.setTextColor(textPrimary);
+        pinView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        pinView.setTypeface(Typeface.DEFAULT_BOLD);
+        pinView.setGravity(Gravity.CENTER);
+        pinView.setVisibility(View.GONE);
+        pinView.setPadding(0, 0, 0, dp(6));
+        box.addView(pinView);
 
         TextView statusView = new TextView(this);
         statusView.setText(R.string.wifi_hint);
@@ -1170,6 +1628,31 @@ public class MainActivity extends Activity {
         statusView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         statusView.setGravity(Gravity.CENTER);
         box.addView(statusView);
+
+        final String[] fullUrlHolder = new String[1];
+        Button copyBtn = new Button(this);
+        copyBtn.setText(R.string.wifi_copy_url);
+        copyBtn.setContentDescription(getString(R.string.wifi_copy_url));
+        copyBtn.setAllCaps(false);
+        copyBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        copyBtn.setTypeface(Typeface.DEFAULT_BOLD);
+        copyBtn.setTextColor(accentColor);
+        copyBtn.setBackground(GlassUi.makeClearGlassPill(this, 16));
+        copyBtn.setStateListAnimator(null);
+        copyBtn.setVisibility(View.GONE);
+        copyBtn.setPadding(dp(14), 0, dp(14), 0);
+        copyBtn.setOnClickListener(v -> {
+            if (fullUrlHolder[0] == null) return;
+            ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            if (cm != null) {
+                cm.setPrimaryClip(ClipData.newPlainText("FastInstaller Wi-Fi URL", fullUrlHolder[0]));
+                Toast.makeText(this, R.string.toast_url_copied, Toast.LENGTH_SHORT).show();
+            }
+        });
+        LinearLayout.LayoutParams cpLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(34));
+        cpLp.topMargin = dp(10);
+        box.addView(copyBtn, cpLp);
 
         Dialog dlg = createGlassDialog(getString(R.string.wifi_dialog_title), box, getString(R.string.btn_stop), () -> {
             if (wifiServer != null) {
@@ -1206,8 +1689,20 @@ public class MainActivity extends Activity {
             try {
                 int port = wifiServer.start();
                 String ip = WifiReceiverServer.getLocalWifiIp();
+                String token = wifiServer.getToken();
+                String baseUrl = "http://" + ip + ":" + port;
+                String fullUrl = baseUrl + "/?t=" + token;
+                Bitmap qr = QrCode.renderBitmap(fullUrl, dp(196));
                 mainHandler.post(() -> {
-                    urlView.setText("http://" + ip + ":" + port);
+                    fullUrlHolder[0] = fullUrl;
+                    urlView.setText(baseUrl);
+                    pinView.setText(getString(R.string.wifi_pin_label, token));
+                    pinView.setVisibility(View.VISIBLE);
+                    copyBtn.setVisibility(View.VISIBLE);
+                    if (qr != null) {
+                        qrView.setImageBitmap(qr);
+                        qrWrap.setVisibility(View.VISIBLE);
+                    }
                     statusView.setText(R.string.wifi_waiting);
                 });
             } catch (Throwable t) {

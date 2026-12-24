@@ -91,7 +91,7 @@
     <string name="pref_dex_title">Optimización dex2oat</string>
     <string name="pref_user_title">Perfil de instalación (--user)</string>
     <string name="sec_about">Acerca de</string>
-    <string name="about_title">Instalador Rápido v2.5</string>
+    <string name="about_title">Instalador Rápido v2.6</string>
     <string name="about_sub">Autor: Neuromaniac • %1$s</string>
     <string name="spoof_active_fmt">Activo: %1$s</string>
     <string name="toast_spoof_on">Suplantación de origen activada</string>
@@ -239,4 +239,24 @@
     <string name="wifi_web_uploading">Subiendo: </string>
     <string name="wifi_web_sent">¡Enviado al teléfono! Confirma la instalación en el diálogo.</string>
     <string name="wifi_web_err">Error al subir</string>
+    <string name="sec_recent_files">Archivos recientes</string>
+    <string name="recent_empty">No hay APK/APKS/XAPK recientes en Download.</string>
+    <string name="btn_install_selected">Instalar seleccionados (%1$d)</string>
+    <string name="btn_select_batch">Cola</string>
+    <string name="sec_options_basic">Opciones comunes</string>
+    <string name="sec_options_expert_closed">Para avanzados ▾</string>
+    <string name="sec_options_expert_open">Para avanzados ▴</string>
+    <string name="warn_expert_note">Cambia esto solo si sabes por qué: el downgrade o test-only pueden dañar datos o fallar la verificación.</string>
+    <string name="main_tool_history">Historial</string>
+    <string name="history_title">Historial de instalaciones</string>
+    <string name="history_empty">Aún no hay instalaciones registradas.</string>
+    <string name="wifi_pin_label">PIN: %1$s  •  se detiene en 10 min</string>
+    <string name="wifi_timeout_stopped">El servidor se detuvo tras 10 minutos</string>
+    <string name="wifi_copy_url">Copiar URL</string>
+    <string name="sha_clip_match">✓ SHA-256 coincide con el portapapeles</string>
+    <string name="sha_clip_mismatch">✕ ¡SHA-256 no coincide con el portapapeles!</string>
+    <string name="btn_delete_apk">Eliminar APK</string>
+    <string name="toast_apk_deleted">Archivo APK eliminado</string>
+    <string name="btn_clear">Limpiar</string>
+    <string name="toast_url_copied">URL copiada</string>
 </resources>

@@ -91,7 +91,7 @@
     <string name="pref_dex_title">Оптимизация dex2oat</string>
     <string name="pref_user_title">Профиль установки (--user)</string>
     <string name="sec_about">О приложении</string>
-    <string name="about_title">Быстрый установщик v2.5</string>
+    <string name="about_title">Быстрый установщик v2.6</string>
     <string name="about_sub">Создатель: Neuromaniac • %1$s</string>
     <string name="spoof_active_fmt">Активный: %1$s</string>
     <string name="toast_spoof_on">Подмена источника включена</string>
@@ -239,4 +239,24 @@
     <string name="wifi_web_uploading">Загрузка: </string>
     <string name="wifi_web_sent">Отправлено на телефон! Подтвердите установку в окне.</string>
     <string name="wifi_web_err">Ошибка отправки</string>
+    <string name="sec_recent_files">Недавние файлы</string>
+    <string name="recent_empty">В Download пока нет недавних APK/APKS/XAPK.</string>
+    <string name="btn_install_selected">Установить выбранные (%1$d)</string>
+    <string name="btn_select_batch">Выбрать</string>
+    <string name="sec_options_basic">Обычные</string>
+    <string name="sec_options_expert_closed">Для опытных ▾</string>
+    <string name="sec_options_expert_open">Для опытных ▴</string>
+    <string name="warn_expert_note">Меняй, только если понимаешь зачем: откат или test-only могут повредить данные или не пройти проверку.</string>
+    <string name="main_tool_history">История</string>
+    <string name="history_title">История установок</string>
+    <string name="history_empty">Установок пока не было.</string>
+    <string name="wifi_pin_label">PIN: %1$s  •  автостоп через 10 мин</string>
+    <string name="wifi_timeout_stopped">Сервер сам остановился через 10 минут</string>
+    <string name="wifi_copy_url">Копировать URL</string>
+    <string name="sha_clip_match">✓ SHA-256 совпадает с буфером</string>
+    <string name="sha_clip_mismatch">✕ SHA-256 НЕ совпадает с буфером!</string>
+    <string name="btn_delete_apk">Удалить APK</string>
+    <string name="toast_apk_deleted">Файл APK удалён</string>
+    <string name="btn_clear">Очистить</string>
+    <string name="toast_url_copied">Ссылка скопирована</string>
 </resources>

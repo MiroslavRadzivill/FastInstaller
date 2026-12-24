@@ -1,5 +1,15 @@
 # Changelog
 
+## v2.6
+- **Single source of truth for install source:** removed the duplicate Google Play spoof toggle from the **Options** tab (lives solely in **Source**).
+- **Split Options tab:** separated into **Common options** and a collapsible **Advanced options** section with a warning note and amber labels for risky flags (downgrade / test-only).
+- **Recent APKs on Home tab:** displays up to 6 recent installables from `Download` with one-tap install and a **Queue** batch multi-select mode.
+- **Install History:** records the last 30 installs (`✓`/`✕`, version, backend, timestamp) with a **History** quick-tool dialog, one-tap **Open**, and **Clear**.
+- **Safer Wi-Fi Receiver:** added a pure-Java QR code (`QrCode.java`), one-time 6-digit PIN (`?t=`), HTTP `403` protection on invalid token, **Copy URL**, and 10-minute auto-stop timeout.
+- **Install dialog safety & cleanup:** auto-compares APK SHA-256 against a 64-hex hash in the clipboard, highlights newly added dangerous permissions, and adds a one-tap **Delete APK** button after success.
+- **Navigation & Accessibility:** added vector icons to bottom tabs (`11sp` labels) and `contentDescription` labels across tabs, badges, buttons, switches, and rows.
+- **Localization:** synced 20 new strings across all **7 languages** (EN, RU, AR, ZH, ES, HI, FA — **259 strings** each), fixed `%1` format specifiers, and bumped `about_title` to `v2.6`.
+
 ## v2.5
 - Added 3 new full localizations (239 string resources each): **Spanish (`values-es/`)**, **Hindi (`values-hi/`)**, and **Persian / Farsi (`values-fa/`)**.
 - Now supports **7 languages total**: EN, RU, AR (RTL), ZH, ES, HI, FA (RTL).

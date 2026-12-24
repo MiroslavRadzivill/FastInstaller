@@ -31,16 +31,18 @@
 - **Backup before update:** saves the currently installed APK to `Download/FastInstaller_Backups` before overwriting.
 - **Batch archive install:** installs multiple APKs from a single archive.
 - **Post-install `dex2oat` optimization:** `off` / `verify` / `speed-profile` / `speed` / `everything`.
-- **Wi-Fi Receiver:** built-in HTTP drag-and-drop uploader (`http://<ip>:<port>`) to send APKs directly from PC.
-- **7 languages (EN / RU / AR / ZH / ES / HI / FA):** full localization (239 strings) with RTL support (`android:supportsRtl="true"` for Arabic & Persian) and dynamic `lang`/`dir` on the Wi-Fi uploader page.
+- **Wi-Fi Receiver with QR & PIN:** built-in HTTP drag-and-drop uploader (`http://<ip>:<port>/?t=<pin>`) with a pure-Java QR code, one-time 6-digit PIN (`403` on invalid token), **Copy URL**, and 10-minute auto-stop timeout.
+- **Recent APKs & Install History:** shows up to 6 recent installables from `Download` right on the Home tab (with one-tap install & **Queue** batch multi-select), plus a **History** dialog (last 30 installs with `✓`/`✕`, version, backend, timestamp, and one-tap **Open**).
+- **Safer install dialog & Options:** split **Options** into **Common** and collapsible **Advanced** (warning note & amber risky flags), removed duplicate Google Play spoof toggle (now solely in **Source**), auto-compares APK SHA-256 against clipboard, highlights newly added dangerous permissions, and offers one-tap **Delete APK** after install.
+- **7 languages (EN / RU / AR / ZH / ES / HI / FA):** full localization (259 strings each) with RTL support (`android:supportsRtl="true"` for Arabic & Persian), icon+label bottom tabs, TalkBack `contentDescription` labels, and dynamic `lang`/`dir` on the Wi-Fi uploader page.
 - **Quick Settings tiles:** instant recent APK picker & Play Store spoof toggle.
 
 ## 📦 Download & Install
 
 | Asset | Size | SHA-256 |
 | --- | --- | --- |
-| [`FastInstaller.apk`](https://github.com/MiroslavRadzivill/FastInstaller/releases/latest/download/FastInstaller.apk) | 1.8 MB (1,918,319 B) | `ad07a1e077e4924391563a8b42331fc945601083dd1d43ae2a840543eb740366` |
-| [`FastInstaller-v2.5-SHA256SUMS`](https://github.com/MiroslavRadzivill/FastInstaller/releases/latest/download/FastInstaller-v2.5-SHA256SUMS) | — | Checksum file |
+| [`FastInstaller.apk`](https://github.com/MiroslavRadzivill/FastInstaller/releases/latest/download/FastInstaller.apk) | 1.9 MB (1,943,124 B) | `503eae15419340ccee54945e480d1a37a3d641927b78bca9f9fe368e0882ddac` |
+| [`FastInstaller-v2.6-SHA256SUMS`](https://github.com/MiroslavRadzivill/FastInstaller/releases/latest/download/FastInstaller-v2.6-SHA256SUMS) | — | Checksum file |
 
 > **Signing certificate SHA-256:** `B9:8B:CA:C7:0D:05:E9:82:2A:70:6C:52:35:C6:1B:3E:19:CF:38:98:CA:65:04:CD:55:6D:4B:F3:08:5E:A1:03` (`CN=Neuromaniac AI`)
 
@@ -60,14 +62,15 @@ app/src/main/
 ├── jniLibs/arm64-v8a/           # lib7zz.so, libc++_shared.so
 └── java/com/custom/fastinstaller/
     ├── InstallerHook.java       # system_server LSPosed hooks (intercept, source spoof, instant verification)
-    ├── PrefsHelper.java         # Local prefs + libxposed RemotePreferences sync
+    ├── PrefsHelper.java         # Local prefs, install history, libxposed RemotePreferences sync
     ├── RootInstaller.java       # Root / Shizuku session installer & dex2oat runner
     ├── PackageInspector.java    # APK/APKS/APKM/XAPK/7z inspector & archive extractor
-    ├── InstallActivity.java     # Compact install dialog
+    ├── InstallActivity.java     # Compact install dialog (SHA-256 check, perm highlight, Delete APK)
     ├── InstallService.java      # Foreground install service & notifications
-    ├── MainActivity.java        # 3-tab UI (Installer / Options / Source)
-    ├── WifiReceiverServer.java  # Local LAN drag-and-drop HTTP uploader
-    ├── QuickRecentActivity.java # Quick Settings recent APK picker
+    ├── MainActivity.java        # 3-tab UI (Install / Options / Source), recents, queue, history
+    ├── WifiReceiverServer.java  # Local LAN drag-and-drop HTTP uploader with PIN & 10-min timeout
+    ├── QrCode.java              # Pure-Java zero-dependency QR code generator (Byte, ECC-L, v1–v4)
+    ├── QuickRecentActivity.java # Quick Settings recent APK picker & shared scanner
     ├── QuickInstallTileService.java
     ├── SpoofToggleTileService.java
     ├── InstallActionReceiver.java
@@ -96,8 +99,10 @@ Requires JDK 21 (targeting Java 11 bytecode), Android SDK 36 (`android.jar`, `aa
 - Глобальная подмена источника установки на лету (`getInstallSourceInfo` / `getInstallerPackageName`, по умолчанию `com.android.vending`) со списком исключений и синхронизацией через `RemotePreferences`.
 - Откат версий, `--bypass-low-target-sdk-block`, `--request-update-ownership` (Android 14+), выбор `--user`, авто-обход HyperOS/MIUI (`-i`), бэкап старой версии в `Download/FastInstaller_Backups`, пакетная установка из архивов.
 - Пост-установочная оптимизация `dex2oat` (`verify` / `speed-profile` / `speed` / `everything`).
-- Встроенный Wi-Fi-приёмник для перетаскивания APK с ПК и плитки быстрых настроек в шторке.
-- **7 языков (EN / RU / AR / ZH / ES / HI / FA):** полная локализация (239 строк), поддержка RTL (`android:supportsRtl="true"` для арабского и фарси) и автоматический `lang`/`dir` на странице загрузки по Wi-Fi.
+- Встроенный Wi-Fi-приёмник с **QR-кодом**, одноразовым 6-значным **PIN** (`403` при неверном токене), кнопкой копирования URL и автостопом через 10 минут.
+- Недавние APK прямо на главной (в один тап или очередью **Очередь**), **История установок** (последние 30 записей с открытием и очисткой), разделённые параметры (**Обычные** / сворачиваемые **Для опытных**), без дубля переключателя Google Play.
+- Автосверка SHA-256 с буфером обмена, подсветка новых опасных разрешений, кнопка **Удалить APK** после успешной установки, иконки во вкладках и `contentDescription` для TalkBack.
+- **7 языков (EN / RU / AR / ZH / ES / HI / FA):** полная локализация (259 строк), поддержка RTL (`android:supportsRtl="true"` для арабского и фарси) и автоматический `lang`/`dir` на странице загрузки по Wi-Fi.
 
 ### Установка
 1. Скачай **`FastInstaller.apk`** из [Releases](https://github.com/MiroslavRadzivill/FastInstaller/releases/latest).

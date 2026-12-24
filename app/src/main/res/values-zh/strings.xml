@@ -91,7 +91,7 @@
     <string name="pref_dex_title">dex2oat 编译优化</string>
     <string name="pref_user_title">安装用户配置 (--user)</string>
     <string name="sec_about">关于</string>
-    <string name="about_title">快速安装器 v2.5</string>
+    <string name="about_title">快速安装器 v2.6</string>
     <string name="about_sub">作者：Neuromaniac • %1$s</string>
     <string name="spoof_active_fmt">当前：%1$s</string>
     <string name="toast_spoof_on">已开启来源伪装</string>
@@ -239,4 +239,24 @@
     <string name="wifi_web_uploading">上传中：</string>
     <string name="wifi_web_sent">已发送到手机！请在弹窗中确认安装。</string>
     <string name="wifi_web_err">上传失败</string>
+    <string name="sec_recent_files">最近文件</string>
+    <string name="recent_empty">Download 中没有最近的 APK/APKS/XAPK 文件。</string>
+    <string name="btn_install_selected">安装所选 (%1$d)</string>
+    <string name="btn_select_batch">多选</string>
+    <string name="sec_options_basic">常用选项</string>
+    <string name="sec_options_expert_closed">高级选项 ▾</string>
+    <string name="sec_options_expert_open">高级选项 ▴</string>
+    <string name="warn_expert_note">仅在了解风险时修改：降级或 test-only 可能会导致数据异常或校验失败。</string>
+    <string name="main_tool_history">历史</string>
+    <string name="history_title">安装历史</string>
+    <string name="history_empty">暂无安装记录。</string>
+    <string name="wifi_pin_label">PIN: %1$s  •  10分钟后自动停止</string>
+    <string name="wifi_timeout_stopped">服务器已在10分钟后自动停止</string>
+    <string name="wifi_copy_url">复制链接</string>
+    <string name="sha_clip_match">✓ SHA-256 与剪贴板一致</string>
+    <string name="sha_clip_mismatch">✕ SHA-256 与剪贴板不一致！</string>
+    <string name="btn_delete_apk">删除 APK</string>
+    <string name="toast_apk_deleted">APK 文件已删除</string>
+    <string name="btn_clear">清空</string>
+    <string name="toast_url_copied">已复制链接</string>
 </resources>

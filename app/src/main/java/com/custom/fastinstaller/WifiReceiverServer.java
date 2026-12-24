@@ -30,15 +30,23 @@ public final class WifiReceiverServer {
     private volatile boolean running = false;
     private volatile ServerSocket serverSocket;
     private Thread acceptThread;
+    private Thread timeoutThread;
     private int port = 8088;
+    private volatile String token = "";
 
     public WifiReceiverServer(Context context, Listener listener) {
         this.appContext = context.getApplicationContext();
         this.listener = listener;
     }
 
+    public String getToken() {
+        return token;
+    }
+
     public int start() throws Exception {
         if (running) return port;
+        int code = 100000 + new java.security.SecureRandom().nextInt(900000);
+        token = String.valueOf(code);
         try {
             serverSocket = new ServerSocket(8088);
             serverSocket.setReuseAddress(true);
@@ -50,6 +58,16 @@ public final class WifiReceiverServer {
         running = true;
         acceptThread = new Thread(this::acceptLoop, "WifiReceiver");
         acceptThread.start();
+        timeoutThread = new Thread(() -> {
+            try {
+                Thread.sleep(10L * 60_000L);
+                if (running) {
+                    stop();
+                    listener.onStatus(appContext.getString(R.string.wifi_timeout_stopped));
+                }
+            } catch (InterruptedException ignored) {}
+        }, "WifiTimeout");
+        timeoutThread.start();
         return port;
     }
 
@@ -63,6 +81,10 @@ public final class WifiReceiverServer {
         if (acceptThread != null) {
             acceptThread.interrupt();
             acceptThread = null;
+        }
+        if (timeoutThread != null) {
+            timeoutThread.interrupt();
+            timeoutThread = null;
         }
     }
 
@@ -104,6 +126,23 @@ public final class WifiReceiverServer {
         }
     }
 
+    private static String extractQueryParam(String path, String key) {
+        int q = path.indexOf('?');
+        if (q < 0) return "";
+        String qs = path.substring(q + 1);
+        for (String pair : qs.split("&")) {
+            int eq = pair.indexOf('=');
+            if (eq > 0 && pair.substring(0, eq).equals(key)) {
+                try {
+                    return URLDecoder.decode(pair.substring(eq + 1), "UTF-8");
+                } catch (Throwable t) {
+                    return pair.substring(eq + 1);
+                }
+            }
+        }
+        return "";
+    }
+
     private void handleClient(Socket socket) {
         try (Socket s = socket;
              BufferedInputStream in = new BufferedInputStream(s.getInputStream(), 65536);
@@ -129,17 +168,16 @@ public final class WifiReceiverServer {
                 }
             }
 
+            String reqToken = extractQueryParam(path, "t");
+            boolean tokenOk = token.isEmpty() || token.equals(reqToken);
+
             if ("POST".equalsIgnoreCase(method) && path.startsWith("/upload")) {
-                String fileName = "upload.apk";
-                int qIdx = path.indexOf("name=");
-                if (qIdx >= 0) {
-                    String raw = path.substring(qIdx + 5);
-                    int amp = raw.indexOf('&');
-                    if (amp >= 0) raw = raw.substring(0, amp);
-                    try {
-                        fileName = URLDecoder.decode(raw, "UTF-8");
-                    } catch (Throwable ignored) {}
+                if (!tokenOk) {
+                    sendText(out, "403 Forbidden", "application/json; charset=utf-8", "{\"error\":\"invalid_token\"}");
+                    return;
                 }
+                String fileName = extractQueryParam(path, "name");
+                if (fileName.isEmpty()) fileName = "upload.apk";
                 String safe = fileName.replaceAll("[^a-zA-Z0-9._-]", "_");
                 if (safe.isEmpty()) safe = "upload.apk";
 
@@ -164,7 +202,7 @@ public final class WifiReceiverServer {
                 listener.onStatus(appContext.getString(R.string.wifi_status_received, fileName));
                 listener.onFileReceived(outFile);
             } else {
-                sendText(out, "200 OK", "text/html; charset=utf-8", buildUploadHtml());
+                sendText(out, "200 OK", "text/html; charset=utf-8", buildUploadHtml(tokenOk ? token : ""));
             }
         } catch (Throwable t) {
             listener.onStatus(appContext.getString(R.string.wifi_status_error, t.getMessage()));
@@ -201,9 +239,10 @@ public final class WifiReceiverServer {
         out.flush();
     }
 
-    private String buildUploadHtml() {
+    private String buildUploadHtml(String prefillToken) {
         java.util.Locale loc = appContext.getResources().getConfiguration().getLocales().get(0);
         String dir = android.text.TextUtils.getLayoutDirectionFromLocale(loc) == android.view.View.LAYOUT_DIRECTION_RTL ? "rtl" : "ltr";
+        String safeTok = prefillToken != null ? prefillToken.replaceAll("[^0-9]", "") : "";
         return "<!DOCTYPE html><html lang='" + loc.getLanguage() + "' dir='" + dir + "'><head><meta charset='utf-8'>"
                 + "<meta name='viewport' content='width=device-width,initial-scale=1'>"
                 + "<title>" + appContext.getString(R.string.wifi_web_title) + "</title>"
@@ -212,27 +251,29 @@ public final class WifiReceiverServer {
                 + "background:#0b1020;color:#eef2ff;font-family:system-ui,-apple-system,sans-serif;padding:20px}"
                 + ".card{max-width:440px;width:100%;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);"
                 + "border-radius:24px;padding:28px;text-align:center;backdrop-filter:blur(24px)}"
-                + "h2{margin:0 0 8px;font-size:20px}p{margin:0 0 20px;color:#94a3b8;font-size:14px}"
+                + "h2{margin:0 0 8px;font-size:20px}p{margin:0 0 14px;color:#94a3b8;font-size:14px}"
+                + ".pin{width:160px;padding:10px 12px;border-radius:12px;border:1px solid rgba(165,180,252,.35);"
+                + "background:rgba(0,0,0,.3);color:#fff;font-size:18px;letter-spacing:4px;text-align:center;margin-bottom:14px}"
                 + ".drop{border:2px dashed rgba(165,180,252,.45);border-radius:18px;padding:32px 16px;cursor:pointer}"
-                + ".btn{margin-top:16px;background:#7c6cf0;color:#fff;border:0;border-radius:14px;padding:12px 22px;"
-                + "font-size:15px;font-weight:600;cursor:pointer;width:100%}"
                 + "#st{margin-top:14px;font-size:13px;color:#a5b4fc}"
                 + "</style></head><body><div class='card'>"
                 + "<h2>" + appContext.getString(R.string.wifi_web_heading) + "</h2>"
                 + "<p>" + appContext.getString(R.string.wifi_web_desc) + "</p>"
+                + "<input class='pin' id='tk' maxlength='6' placeholder='PIN' value='" + safeTok + "'"
+                + (safeTok.isEmpty() ? "" : " style='display:none'") + ">"
                 + "<div class='drop' id='drop'>" + appContext.getString(R.string.wifi_web_drop) + "</div>"
                 + "<input type='file' id='fi' hidden>"
                 + "<div id='st'>" + appContext.getString(R.string.wifi_web_ready) + "</div></div>"
                 + "<script>"
-                + "const d=document.getElementById('drop'),fi=document.getElementById('fi'),st=document.getElementById('st');"
+                + "const d=document.getElementById('drop'),fi=document.getElementById('fi'),st=document.getElementById('st'),tk=document.getElementById('tk');"
                 + "d.onclick=()=>fi.click();"
                 + "d.ondragover=e=>{e.preventDefault();d.style.borderColor='#a5b4fc'};"
                 + "d.ondrop=e=>{e.preventDefault();if(e.dataTransfer.files[0])send(e.dataTransfer.files[0])};"
                 + "fi.onchange=()=>{if(fi.files[0])send(fi.files[0])};"
                 + "function send(f){"
-                + "const x=new XMLHttpRequest();x.open('POST','/upload?name='+encodeURIComponent(f.name));"
+                + "const x=new XMLHttpRequest();x.open('POST','/upload?t='+encodeURIComponent(tk.value.trim())+'&name='+encodeURIComponent(f.name));"
                 + "x.upload.onprogress=e=>{if(e.lengthComputable)st.textContent='" + appContext.getString(R.string.wifi_web_uploading).replace("'", "\\'") + "'+Math.round(e.loaded*100/e.total)+'%';};"
-                + "x.onload=()=>{st.textContent='" + appContext.getString(R.string.wifi_web_sent).replace("'", "\\'") + "';};"
+                + "x.onload=()=>{st.textContent=x.status===200?'" + appContext.getString(R.string.wifi_web_sent).replace("'", "\\'") + "':('HTTP '+x.status);};"
                 + "x.onerror=()=>{st.textContent='" + appContext.getString(R.string.wifi_web_err).replace("'", "\\'") + "';};"
                 + "x.send(f);}"
                 + "</script></body></html>";
