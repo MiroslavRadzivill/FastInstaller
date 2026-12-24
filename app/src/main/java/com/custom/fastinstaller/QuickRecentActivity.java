@@ -1,6 +1,7 @@
 package com.custom.fastinstaller;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -243,23 +244,53 @@ public class QuickRecentActivity extends Activity {
     }
 
     private List<File> findRecentInstallables() {
-        return findRecentInstallables(6);
+        return findRecentInstallables(this, 6);
     }
 
     public static List<File> findRecentInstallables(int limit) {
-        List<File> found = new ArrayList<>();
+        return findRecentInstallables(null, limit);
+    }
+
+    public static List<File> findRecentInstallables(Context context, int limit) {
+        java.util.LinkedHashMap<String, File> unique = new java.util.LinkedHashMap<>();
+        java.util.Map<String, Long> mtimeMap = new java.util.HashMap<>();
         File ext = Environment.getExternalStorageDirectory();
-        if (ext == null) return found;
-        File[] roots = new File[]{
-                new File(ext, "Download"),
-                new File(ext, "Download/Telegram"),
-                new File(ext, "Telegram/Telegram Documents"),
-                new File(ext, "Documents")
-        };
-        for (File dir : roots) {
-            collectFiles(dir, 0, found);
+        if (ext != null) {
+            File[] roots = new File[]{
+                    new File(ext, "Download"),
+                    new File(ext, "Download/Telegram"),
+                    new File(ext, "Telegram/Telegram Documents"),
+                    new File(ext, "Android/media/org.telegram.messenger/Telegram/Telegram Documents"),
+                    new File(ext, "Documents")
+            };
+            List<File> direct = new ArrayList<>();
+            for (File dir : roots) {
+                collectFiles(dir, 0, direct);
+            }
+            for (File f : direct) {
+                String p = f.getAbsolutePath();
+                unique.put(p, f);
+                mtimeMap.put(p, f.lastModified());
+            }
         }
-        Collections.sort(found, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
+
+        // MediaStore fallback (works on Android 10-16 even when direct File.listFiles is restricted)
+        if (context != null) {
+            collectFromMediaStore(context, unique, mtimeMap);
+        }
+
+        // Root fallback if still empty or all-files permission missing
+        boolean missingAllFiles = Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager();
+        if (unique.isEmpty() || missingAllFiles) {
+            collectViaShell(unique, mtimeMap);
+        }
+
+        List<File> found = new ArrayList<>(unique.values());
+        Collections.sort(found, (a, b) -> {
+            long ma = mtimeMap.containsKey(a.getAbsolutePath()) ? mtimeMap.get(a.getAbsolutePath()) : a.lastModified();
+            long mb = mtimeMap.containsKey(b.getAbsolutePath()) ? mtimeMap.get(b.getAbsolutePath()) : b.lastModified();
+            return Long.compare(mb, ma);
+        });
         if (limit > 0 && found.size() > limit) {
             return new ArrayList<>(found.subList(0, limit));
         }
@@ -267,7 +298,7 @@ public class QuickRecentActivity extends Activity {
     }
 
     private static void collectFiles(File dir, int depth, List<File> out) {
-        if (dir == null || depth > 2 || !dir.isDirectory()) return;
+        if (dir == null || depth > 3 || !dir.isDirectory()) return;
         File[] files = dir.listFiles();
         if (files == null) return;
         for (File f : files) {
@@ -279,6 +310,69 @@ public class QuickRecentActivity extends Activity {
                 out.add(f);
             }
         }
+    }
+
+    private static void collectFromMediaStore(Context context, java.util.Map<String, File> out, java.util.Map<String, Long> mtimeMap) {
+        try {
+            Uri uri = android.provider.MediaStore.Files.getContentUri("external");
+            String[] proj = new String[]{
+                    android.provider.MediaStore.MediaColumns.DATA,
+                    android.provider.MediaStore.MediaColumns.SIZE,
+                    android.provider.MediaStore.MediaColumns.DATE_MODIFIED
+            };
+            String sel = "(" + android.provider.MediaStore.MediaColumns.DATA + " LIKE '%/Download/%' OR "
+                    + android.provider.MediaStore.MediaColumns.DATA + " LIKE '%/Documents/%' OR "
+                    + android.provider.MediaStore.MediaColumns.DATA + " LIKE '%Telegram%')";
+            try (android.database.Cursor c = context.getContentResolver().query(
+                    uri, proj, sel, null,
+                    android.provider.MediaStore.MediaColumns.DATE_MODIFIED + " DESC")) {
+                if (c == null) return;
+                int checked = 0;
+                while (c.moveToNext() && checked < 250) {
+                    checked++;
+                    String path = c.getString(0);
+                    if (path == null || path.contains("FastInstaller_Backups")) continue;
+                    File f = new File(path);
+                    if (!isInstallableName(f.getName())) continue;
+                    String abs = f.getAbsolutePath();
+                    long sz = c.getLong(1);
+                    long modMs = c.getLong(2) * 1000L;
+                    if (!out.containsKey(abs) && sz > 0 && f.exists()) {
+                        out.put(abs, f);
+                        mtimeMap.put(abs, modMs > 0 ? modMs : f.lastModified());
+                    }
+                }
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private static void collectViaShell(java.util.Map<String, File> out, java.util.Map<String, Long> mtimeMap) {
+        try {
+            String cmd = "find /storage/emulated/0/Download /storage/emulated/0/Documents "
+                    + "-maxdepth 3 -type f \\( -iname '*.apk' -o -iname '*.apks' -o -iname '*.apkm' "
+                    + "-o -iname '*.xapk' -o -iname '*.zip' -o -iname '*.rar' -o -iname '*.7z' \\) "
+                    + "-not -path '*/FastInstaller_Backups/*' -exec stat -c '%Y %n' {} + 2>/dev/null "
+                    + "| sort -rn | head -n 30";
+            Process p = new ProcessBuilder("su", "-c", cmd).start();
+            try (java.io.BufferedReader br = new java.io.BufferedReader(
+                    new java.io.InputStreamReader(p.getInputStream()))) {
+                String line;
+                while ((line = br.readLine()) != null) {
+                    line = line.trim();
+                    int sp = line.indexOf(' ');
+                    if (sp <= 0 || sp + 1 >= line.length()) continue;
+                    long modMs = 0L;
+                    try { modMs = Long.parseLong(line.substring(0, sp)) * 1000L; } catch (NumberFormatException ignored) {}
+                    String path = line.substring(sp + 1).trim();
+                    File f = new File(path);
+                    if (isInstallableName(f.getName()) && !out.containsKey(f.getAbsolutePath())) {
+                        out.put(f.getAbsolutePath(), f);
+                        mtimeMap.put(f.getAbsolutePath(), modMs);
+                    }
+                }
+            }
+            p.waitFor();
+        } catch (Throwable ignored) {}
     }
 
     private static boolean isInstallableName(String name) {

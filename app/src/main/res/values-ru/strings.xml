@@ -91,7 +91,7 @@
     <string name="pref_dex_title">Оптимизация dex2oat</string>
     <string name="pref_user_title">Профиль установки (--user)</string>
     <string name="sec_about">О приложении</string>
-    <string name="about_title">Быстрый установщик v2.6</string>
+    <string name="about_title">Быстрый установщик v2.6.1</string>
     <string name="about_sub">Создатель: Neuromaniac • %1$s</string>
     <string name="spoof_active_fmt">Активный: %1$s</string>
     <string name="toast_spoof_on">Подмена источника включена</string>
@@ -259,4 +259,6 @@
     <string name="toast_apk_deleted">Файл APK удалён</string>
     <string name="btn_clear">Очистить</string>
     <string name="toast_url_copied">Ссылка скопирована</string>
+    <string name="btn_grant_storage">Выдать доступ к файлам</string>
+    <string name="recent_storage_hint">Выдайте доступ, чтобы видеть все свежие APK в «Загрузках» и удалять их после установки.</string>
 </resources>

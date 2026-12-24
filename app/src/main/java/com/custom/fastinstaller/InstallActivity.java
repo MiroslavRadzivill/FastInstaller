@@ -941,6 +941,7 @@ public class InstallActivity extends Activity {
         String savedDex = PrefsHelper.getDexoptMode(this);
         opts.dexoptMode = "off".equals(savedDex) ? "speed-profile" : savedDex;
         opts.targetUser = PrefsHelper.getInstallUser(this);
+        opts.skipVerification = PrefsHelper.isInstantCommit(this);
 
         boolean deleteAfter = parsedPkg.realFilePath != null && deleteSwitch.isChecked();
         boolean doBackup = backupSwitch.isChecked();

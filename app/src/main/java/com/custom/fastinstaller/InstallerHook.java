@@ -630,23 +630,35 @@ public class InstallerHook extends XposedModule {
                 Class<?> cls = Class.forName(clsName, false, cl);
                 for (Method m : cls.getDeclaredMethods()) {
                     String name = m.getName();
-                    if (m.getReturnType() != boolean.class) continue;
-                    if (!"isVerificationEnabled".equals(name) && !"isAdbVerificationEnabled".equals(name)) {
-                        continue;
-                    }
-                    final boolean isAdbMethod = "isAdbVerificationEnabled".equals(name);
-                    hook(m).setId("fastinstaller.verify." + (hooked++))
-                            .setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE)
-                            .intercept(chain -> {
-                                if (!prefsReady) ensurePrefsLoaded();
-                                if (instantCommitEnabled) {
-                                    int uid = Binder.getCallingUid();
-                                    if (isAdbMethod || uid == 0 || uid == 2000 || isFastInstallerSession(chain.getThisObject())) {
-                                        return false;
+                    if (m.getReturnType() == boolean.class
+                            && ("isVerificationEnabled".equals(name) || "isAdbVerificationEnabled".equals(name))) {
+                        final boolean isAdbMethod = "isAdbVerificationEnabled".equals(name);
+                        hook(m).setId("fastinstaller.verify." + (hooked++))
+                                .setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE)
+                                .intercept(chain -> {
+                                    if (!prefsReady) ensurePrefsLoaded();
+                                    if (instantCommitEnabled) {
+                                        int uid = Binder.getCallingUid();
+                                        if (isAdbMethod || uid == 0 || uid == 2000 || isFastInstallerSession(chain.getThisObject())) {
+                                            return false;
+                                        }
                                     }
-                                }
-                                return chain.proceed();
-                            });
+                                    return chain.proceed();
+                                });
+                    } else if (m.getReturnType() == long.class && "getVerificationTimeout".equals(name)) {
+                        hook(m).setId("fastinstaller.verify_to." + (hooked++))
+                                .setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE)
+                                .intercept(chain -> {
+                                    if (!prefsReady) ensurePrefsLoaded();
+                                    if (instantCommitEnabled) {
+                                        int uid = Binder.getCallingUid();
+                                        if (uid == 0 || uid == 2000 || isFastInstallerSession(chain.getThisObject())) {
+                                            return 1000L;
+                                        }
+                                    }
+                                    return chain.proceed();
+                                });
+                    }
                 }
             } catch (Throwable ignored) {}
         }
@@ -660,7 +672,8 @@ public class InstallerHook extends XposedModule {
             while (c != null && c != Object.class) {
                 for (Field f : c.getDeclaredFields()) {
                     String fn = f.getName();
-                    if ("mOriginatingUid".equals(fn) || "mInstallerPackageName".equals(fn)) {
+                    if ("mOriginatingUid".equals(fn) || "mInstallerUid".equals(fn)
+                            || "mInstallerPackageName".equals(fn)) {
                         f.setAccessible(true);
                         Object val = f.get(session);
                         if (val instanceof Integer && ((Integer) val == 0 || (Integer) val == 2000)) {

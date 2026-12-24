@@ -141,6 +141,7 @@ public final class PackageInspector {
                 }
             }
             result.isTempCopy = true;
+            result.realFilePath = resolveRealPathFromContentUri(context, uri);
         }
 
         result.sourceFile = workingFile;
@@ -1252,5 +1253,49 @@ public final class PackageInspector {
             }
         }
         f.delete();
+    }
+
+    private static String resolveRealPathFromContentUri(Context context, Uri uri) {
+        if (context == null || uri == null) return null;
+        try {
+            String authority = uri.getAuthority();
+            if ("com.android.externalstorage.documents".equals(authority)) {
+                String docId = android.provider.DocumentsContract.getDocumentId(uri);
+                if (docId != null && docId.startsWith("primary:")) {
+                    File f = new File(android.os.Environment.getExternalStorageDirectory(),
+                            docId.substring("primary:".length()));
+                    if (f.exists() && f.isFile()) return f.getAbsolutePath();
+                }
+            } else if ("com.android.providers.downloads.documents".equals(authority)) {
+                String docId = android.provider.DocumentsContract.getDocumentId(uri);
+                if (docId != null && docId.startsWith("raw:")) {
+                    File f = new File(docId.substring("raw:".length()));
+                    if (f.exists() && f.isFile()) return f.getAbsolutePath();
+                } else if (docId != null && docId.startsWith("msf:")) {
+                    long id = Long.parseLong(docId.substring("msf:".length()));
+                    Uri dl = android.content.ContentUris.withAppendedId(
+                            android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, id);
+                    String p = queryDataColumn(context, dl);
+                    if (p != null) return p;
+                }
+            }
+            String p = queryDataColumn(context, uri);
+            if (p != null) return p;
+        } catch (Throwable ignored) {}
+        return null;
+    }
+
+    private static String queryDataColumn(Context context, Uri uri) {
+        try (android.database.Cursor c = context.getContentResolver().query(
+                uri, new String[]{"_data"}, null, null, null)) {
+            if (c != null && c.moveToFirst()) {
+                String p = c.getString(0);
+                if (p != null && !p.isEmpty()) {
+                    File f = new File(p);
+                    if (f.exists() && f.isFile()) return f.getAbsolutePath();
+                }
+            }
+        } catch (Throwable ignored) {}
+        return null;
     }
 }

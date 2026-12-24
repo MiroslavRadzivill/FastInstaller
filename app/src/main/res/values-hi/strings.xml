@@ -91,7 +91,7 @@
     <string name="pref_dex_title">dex2oat ऑप्टिमाइज़ेशन</string>
     <string name="pref_user_title">इंस्टॉल प्रोफ़ाइल (--user)</string>
     <string name="sec_about">ऐप के बारे में</string>
-    <string name="about_title">फ़ास्ट इंस्टॉलर v2.6</string>
+    <string name="about_title">फ़ास्ट इंस्टॉलर v2.6.1</string>
     <string name="about_sub">लेखक: Neuromaniac • %1$s</string>
     <string name="spoof_active_fmt">सक्रिय: %1$s</string>
     <string name="toast_spoof_on">स्रोत स्पूफ़ चालू</string>
@@ -259,4 +259,6 @@
     <string name="toast_apk_deleted">APK फ़ाइल हटा दी गई</string>
     <string name="btn_clear">साफ़ करें</string>
     <string name="toast_url_copied">URL कॉपी किया गया</string>
+    <string name="btn_grant_storage">सभी फ़ाइलों की अनुमति दें</string>
+    <string name="recent_storage_hint">डाउनलोड में सभी हालिया APK देखने और इंस्टॉल के बाद हटाने के लिए अनुमति दें।</string>
 </resources>

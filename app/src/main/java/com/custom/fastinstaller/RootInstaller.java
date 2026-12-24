@@ -71,6 +71,7 @@ public final class RootInstaller {
         public boolean runDexopt = false;
         public String dexoptMode = "speed-profile";
         public String targetUser = "0";
+        public boolean skipVerification = true;
     }
 
     private static final Pattern SESSION_PATTERN = Pattern.compile("\\[(\\d+)]");
@@ -413,7 +414,47 @@ public final class RootInstaller {
                 }
 
                 callback.onProgress(92, tr(R.string.stage_committing));
-                CommandResult commitRes = su.exec("pm install-commit " + sessionId);
+                String oldAdbVerify = null;
+                String oldPkgVerify = null;
+                boolean toggledVerify = false;
+                if (options.skipVerification) {
+                    try {
+                        CommandResult gv = su.exec(
+                                "printf '%s|%s\\n' \"$(settings get global verifier_verify_adb_installs 2>/dev/null)\" "
+                                + "\"$(settings get global package_verifier_enable 2>/dev/null)\"");
+                        String[] parts = gv.output.trim().split("\\|", -1);
+                        if (parts.length == 2) {
+                            oldAdbVerify = parts[0].trim();
+                            oldPkgVerify = parts[1].trim();
+                        }
+                        if (!"0".equals(oldAdbVerify) || !"0".equals(oldPkgVerify)) {
+                            su.exec("settings put global verifier_verify_adb_installs 0 >/dev/null 2>&1; "
+                                    + "settings put global package_verifier_enable 0 >/dev/null 2>&1");
+                            toggledVerify = true;
+                        }
+                    } catch (Throwable ignored) {}
+                }
+                CommandResult commitRes;
+                try {
+                    commitRes = su.exec("pm install-commit " + sessionId);
+                } finally {
+                    if (toggledVerify) {
+                        try {
+                            StringBuilder restore = new StringBuilder();
+                            if (oldAdbVerify == null || oldAdbVerify.isEmpty() || "null".equals(oldAdbVerify)) {
+                                restore.append("settings delete global verifier_verify_adb_installs >/dev/null 2>&1; ");
+                            } else if (oldAdbVerify.matches("[0-9]+")) {
+                                restore.append("settings put global verifier_verify_adb_installs ").append(oldAdbVerify).append(" >/dev/null 2>&1; ");
+                            }
+                            if (oldPkgVerify == null || oldPkgVerify.isEmpty() || "null".equals(oldPkgVerify)) {
+                                restore.append("settings delete global package_verifier_enable >/dev/null 2>&1");
+                            } else if (oldPkgVerify.matches("[0-9]+")) {
+                                restore.append("settings put global package_verifier_enable ").append(oldPkgVerify).append(" >/dev/null 2>&1");
+                            }
+                            if (restore.length() > 0) su.exec(restore.toString());
+                        } catch (Throwable ignored) {}
+                    }
+                }
                 String commitOut = commitRes.output;
                 boolean commitSuccess = commitOut.contains("Success")
                         || (commitOut.contains("Completed with warning(s)") && !commitOut.contains("Failure"));

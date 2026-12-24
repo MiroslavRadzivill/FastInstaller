@@ -41,8 +41,8 @@
 
 | Asset | Size | SHA-256 |
 | --- | --- | --- |
-| [`FastInstaller.apk`](https://github.com/MiroslavRadzivill/FastInstaller/releases/latest/download/FastInstaller.apk) | 1.9 MB (1,943,124 B) | `503eae15419340ccee54945e480d1a37a3d641927b78bca9f9fe368e0882ddac` |
-| [`FastInstaller-v2.6-SHA256SUMS`](https://github.com/MiroslavRadzivill/FastInstaller/releases/latest/download/FastInstaller-v2.6-SHA256SUMS) | — | Checksum file |
+| [`FastInstaller.apk`](https://github.com/MiroslavRadzivill/FastInstaller/releases/latest/download/FastInstaller.apk) | 1.9 MB (1,947,221 B) | `1127f61dafe65943cda2bfe185acafcf8539e5fafeedbc71d0de5ea6521b2562` |
+| [`FastInstaller-v2.6.1-SHA256SUMS`](https://github.com/MiroslavRadzivill/FastInstaller/releases/latest/download/FastInstaller-v2.6.1-SHA256SUMS) | — | Checksum file |
 
 > **Signing certificate SHA-256:** `B9:8B:CA:C7:0D:05:E9:82:2A:70:6C:52:35:C6:1B:3E:19:CF:38:98:CA:65:04:CD:55:6D:4B:F3:08:5E:A1:03` (`CN=Neuromaniac AI`)
 

@@ -1306,7 +1306,7 @@ public class MainActivity extends Activity {
     private void loadRecentFiles() {
         if (recentListBox == null) return;
         executor.execute(() -> {
-            List<File> found = QuickRecentActivity.findRecentInstallables(6);
+            List<File> found = QuickRecentActivity.findRecentInstallables(MainActivity.this, 6);
             mainHandler.post(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 cachedRecentFiles.clear();
@@ -1329,6 +1329,51 @@ public class MainActivity extends Activity {
                     ? GlassUi.makeTintedGlassPill(this, 14)
                     : GlassUi.makeClearGlassPill(this, 14));
             recentQueueToggleBtn.setVisibility(cachedRecentFiles.isEmpty() ? View.GONE : View.VISIBLE);
+        }
+
+        if (Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager()) {
+            LinearLayout permBox = new LinearLayout(this);
+            permBox.setOrientation(LinearLayout.VERTICAL);
+            permBox.setBackground(GlassUi.makeBadgePill(
+                    this, isDark ? 0x22F59E0B : 0x18D97706, isDark ? 0x55F59E0B : 0x44D97706, 12));
+            permBox.setPadding(dp(10), dp(8), dp(10), dp(8));
+
+            TextView hint = new TextView(this);
+            hint.setText(R.string.recent_storage_hint);
+            hint.setTextColor(isDark ? Color.parseColor("#FBBF24") : Color.parseColor("#B45309"));
+            hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+            permBox.addView(hint);
+
+            Button grantBtn = new Button(this);
+            grantBtn.setText(R.string.btn_grant_storage);
+            grantBtn.setContentDescription(getString(R.string.btn_grant_storage));
+            grantBtn.setAllCaps(false);
+            grantBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+            grantBtn.setTypeface(Typeface.DEFAULT_BOLD);
+            grantBtn.setTextColor(Color.WHITE);
+            grantBtn.setBackground(GlassUi.makeTintedGlassPill(this, 14));
+            grantBtn.setStateListAnimator(null);
+            grantBtn.setOnClickListener(v -> {
+                try {
+                    Intent i = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                            Uri.parse("package:" + getPackageName()));
+                    startActivity(i);
+                } catch (Throwable ignored) {
+                    try {
+                        startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
+                    } catch (Throwable ignored2) {}
+                }
+            });
+            LinearLayout.LayoutParams gbLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, dp(32));
+            gbLp.topMargin = dp(6);
+            grantBtn.setPadding(dp(12), 0, dp(12), 0);
+            permBox.addView(grantBtn, gbLp);
+
+            LinearLayout.LayoutParams pbLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            pbLp.bottomMargin = dp(6);
+            recentListBox.addView(permBox, pbLp);
         }
 
         if (cachedRecentFiles.isEmpty()) {

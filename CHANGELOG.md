@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.6.1
+- **Fixed offline ~60s install delay:** temporarily disables `verifier_verify_adb_installs` and `package_verifier_enable` around `pm install-commit` when Instant Commit is enabled (restoring exact original values in `finally`), and strengthened `InstallerHook.hookInstantVerification` (`mInstallerUid` + `getVerificationTimeout` cap).
+- **Fixed missing recent APKs in `Download`:** added `MediaStore.Files` query and root `find`/`stat` fallback (sorted by mtime), added Telegram `Android/media/` path, expanded scan depth to 3, and added a one-tap **Grant all-files access** banner on Android 11+ when `MANAGE_EXTERNAL_STORAGE` is not granted.
+- **Delete APK from `content://` URIs:** added `resolveRealPathFromContentUri()` in `PackageInspector` so the **Delete APK** action appears both in the install notification and on the success screen even when opened from Downloads/Files/Telegram.
+- **Localization:** added 2 new strings across all 7 languages (261 strings each) and bumped `about_title` to `v2.6.1`.
+
 ## v2.6
 - **Single source of truth for install source:** removed the duplicate Google Play spoof toggle from the **Options** tab (lives solely in **Source**).
 - **Split Options tab:** separated into **Common options** and a collapsible **Advanced options** section with a warning note and amber labels for risky flags (downgrade / test-only).

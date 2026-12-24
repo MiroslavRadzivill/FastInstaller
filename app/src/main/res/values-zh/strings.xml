@@ -91,7 +91,7 @@
     <string name="pref_dex_title">dex2oat 编译优化</string>
     <string name="pref_user_title">安装用户配置 (--user)</string>
     <string name="sec_about">关于</string>
-    <string name="about_title">快速安装器 v2.6</string>
+    <string name="about_title">快速安装器 v2.6.1</string>
     <string name="about_sub">作者：Neuromaniac • %1$s</string>
     <string name="spoof_active_fmt">当前：%1$s</string>
     <string name="toast_spoof_on">已开启来源伪装</string>
@@ -259,4 +259,6 @@
     <string name="toast_apk_deleted">APK 文件已删除</string>
     <string name="btn_clear">清空</string>
     <string name="toast_url_copied">已复制链接</string>
+    <string name="btn_grant_storage">授予所有文件访问权限</string>
+    <string name="recent_storage_hint">授予权限以查看“下载”中的全部最新 APK 并在安装后删除。</string>
 </resources>

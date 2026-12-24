@@ -91,7 +91,7 @@
     <string name="pref_dex_title">تحسين dex2oat</string>
     <string name="pref_user_title">ملف التثبيت (--user)</string>
     <string name="sec_about">حول التطبيق</string>
-    <string name="about_title">المثبّت السريع v2.6</string>
+    <string name="about_title">المثبّت السريع v2.6.1</string>
     <string name="about_sub">المطوّر: Neuromaniac • %1$s</string>
     <string name="spoof_active_fmt">النشط: %1$s</string>
     <string name="toast_spoof_on">تم تفعيل تزييف المصدر</string>
@@ -259,4 +259,6 @@
     <string name="toast_apk_deleted">تم حذف ملف APK</string>
     <string name="btn_clear">مسح</string>
     <string name="toast_url_copied">تم نسخ الرابط</string>
+    <string name="btn_grant_storage">منح الوصول لجميع الملفات</string>
+    <string name="recent_storage_hint">امنح الإذن لرؤية جميع ملفات APK الحديثة في التنزيلات وحذفها بعد التثبيت.</string>
 </resources>
