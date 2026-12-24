@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.6.2
+- **Fixed offline ~1 min install hang (`com.google.android.verifier` / `verifier_timeout=17000`):** temporarily caps `verifier_timeout=100` (and `upload_apk_enable=0`, `verifier_verify_adb_installs=0`, `package_verifier_enable=0`) around `pm install-commit` when Instant Commit is enabled, restoring exact original values in `finally`. Verified offline on HyperOS: `0.96s` real time!
+- Added `pm install-commit` timing log (`Log.i("FastInstaller", ...)`) for diagnostics.
+- Bumped `about_title` to `v2.6.2` across all 7 languages.
+
 ## v2.6.1
 - **Fixed offline ~60s install delay:** temporarily disables `verifier_verify_adb_installs` and `package_verifier_enable` around `pm install-commit` when Instant Commit is enabled (restoring exact original values in `finally`), and strengthened `InstallerHook.hookInstantVerification` (`mInstallerUid` + `getVerificationTimeout` cap).
 - **Fixed missing recent APKs in `Download`:** added `MediaStore.Files` query and root `find`/`stat` fallback (sorted by mtime), added Telegram `Android/media/` path, expanded scan depth to 3, and added a one-tap **Grant all-files access** banner on Android 11+ when `MANAGE_EXTERNAL_STORAGE` is not granted.

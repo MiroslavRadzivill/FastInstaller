@@ -91,7 +91,7 @@
     <string name="pref_dex_title">بهینه‌سازی dex2oat</string>
     <string name="pref_user_title">پروفایل نصب (--user)</string>
     <string name="sec_about">درباره برنامه</string>
-    <string name="about_title">نصب‌کننده سریع v2.6.1</string>
+    <string name="about_title">نصب‌کننده سریع v2.6.2</string>
     <string name="about_sub">سازنده: Neuromaniac • %1$s</string>
     <string name="spoof_active_fmt">فعال: %1$s</string>
     <string name="toast_spoof_on">جعل منبع فعال شد</string>

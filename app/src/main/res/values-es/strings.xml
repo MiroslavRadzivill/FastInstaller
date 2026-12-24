@@ -91,7 +91,7 @@
     <string name="pref_dex_title">Optimización dex2oat</string>
     <string name="pref_user_title">Perfil de instalación (--user)</string>
     <string name="sec_about">Acerca de</string>
-    <string name="about_title">Instalador Rápido v2.6.1</string>
+    <string name="about_title">Instalador Rápido v2.6.2</string>
     <string name="about_sub">Autor: Neuromaniac • %1$s</string>
     <string name="spoof_active_fmt">Activo: %1$s</string>
     <string name="toast_spoof_on">Suplantación de origen activada</string>

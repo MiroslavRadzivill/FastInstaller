@@ -357,6 +357,16 @@ public final class RootInstaller {
         return "speed-profile";
     }
 
+    private static void appendSettingRestore(StringBuilder out, String key, String oldVal, String tempVal) {
+        if (tempVal.equals(oldVal)) return;
+        if (out.length() > 0) out.append("; ");
+        if (oldVal == null || oldVal.isEmpty() || "null".equals(oldVal)) {
+            out.append("settings delete global ").append(key).append(" >/dev/null 2>&1");
+        } else if (oldVal.matches("[0-9]+")) {
+            out.append("settings put global ").append(key).append(" ").append(oldVal).append(" >/dev/null 2>&1");
+        }
+    }
+
     private static void installViaShell(PackageInspector.ParsedPackage pkg, Options options, Callback callback, boolean useShizuku) throws Exception {
         callback.onProgress(5, tr(useShizuku ? R.string.stage_session_shizuku : R.string.stage_session_root));
 
@@ -416,24 +426,44 @@ public final class RootInstaller {
                 callback.onProgress(92, tr(R.string.stage_committing));
                 String oldAdbVerify = null;
                 String oldPkgVerify = null;
+                String oldTimeout = null;
+                String oldUploadApk = null;
                 boolean toggledVerify = false;
                 if (options.skipVerification) {
                     try {
                         CommandResult gv = su.exec(
-                                "printf '%s|%s\\n' \"$(settings get global verifier_verify_adb_installs 2>/dev/null)\" "
-                                + "\"$(settings get global package_verifier_enable 2>/dev/null)\"");
+                                "printf '%s|%s|%s|%s\\n' "
+                                + "\"$(settings get global verifier_verify_adb_installs 2>/dev/null)\" "
+                                + "\"$(settings get global package_verifier_enable 2>/dev/null)\" "
+                                + "\"$(settings get global verifier_timeout 2>/dev/null)\" "
+                                + "\"$(settings get global upload_apk_enable 2>/dev/null)\"");
                         String[] parts = gv.output.trim().split("\\|", -1);
-                        if (parts.length == 2) {
+                        if (parts.length == 4) {
                             oldAdbVerify = parts[0].trim();
                             oldPkgVerify = parts[1].trim();
+                            oldTimeout = parts[2].trim();
+                            oldUploadApk = parts[3].trim();
                         }
-                        if (!"0".equals(oldAdbVerify) || !"0".equals(oldPkgVerify)) {
-                            su.exec("settings put global verifier_verify_adb_installs 0 >/dev/null 2>&1; "
-                                    + "settings put global package_verifier_enable 0 >/dev/null 2>&1");
+                        StringBuilder setCmd = new StringBuilder();
+                        if (!"0".equals(oldAdbVerify)) {
+                            setCmd.append("settings put global verifier_verify_adb_installs 0 >/dev/null 2>&1; ");
+                        }
+                        if (!"0".equals(oldPkgVerify)) {
+                            setCmd.append("settings put global package_verifier_enable 0 >/dev/null 2>&1; ");
+                        }
+                        if (!"100".equals(oldTimeout)) {
+                            setCmd.append("settings put global verifier_timeout 100 >/dev/null 2>&1; ");
+                        }
+                        if (!"0".equals(oldUploadApk)) {
+                            setCmd.append("settings put global upload_apk_enable 0 >/dev/null 2>&1; ");
+                        }
+                        if (setCmd.length() > 0) {
+                            su.exec(setCmd.toString());
                             toggledVerify = true;
                         }
                     } catch (Throwable ignored) {}
                 }
+                long commitStart = System.currentTimeMillis();
                 CommandResult commitRes;
                 try {
                     commitRes = su.exec("pm install-commit " + sessionId);
@@ -441,20 +471,16 @@ public final class RootInstaller {
                     if (toggledVerify) {
                         try {
                             StringBuilder restore = new StringBuilder();
-                            if (oldAdbVerify == null || oldAdbVerify.isEmpty() || "null".equals(oldAdbVerify)) {
-                                restore.append("settings delete global verifier_verify_adb_installs >/dev/null 2>&1; ");
-                            } else if (oldAdbVerify.matches("[0-9]+")) {
-                                restore.append("settings put global verifier_verify_adb_installs ").append(oldAdbVerify).append(" >/dev/null 2>&1; ");
-                            }
-                            if (oldPkgVerify == null || oldPkgVerify.isEmpty() || "null".equals(oldPkgVerify)) {
-                                restore.append("settings delete global package_verifier_enable >/dev/null 2>&1");
-                            } else if (oldPkgVerify.matches("[0-9]+")) {
-                                restore.append("settings put global package_verifier_enable ").append(oldPkgVerify).append(" >/dev/null 2>&1");
-                            }
+                            appendSettingRestore(restore, "verifier_verify_adb_installs", oldAdbVerify, "0");
+                            appendSettingRestore(restore, "package_verifier_enable", oldPkgVerify, "0");
+                            appendSettingRestore(restore, "verifier_timeout", oldTimeout, "100");
+                            appendSettingRestore(restore, "upload_apk_enable", oldUploadApk, "0");
                             if (restore.length() > 0) su.exec(restore.toString());
                         } catch (Throwable ignored) {}
                     }
                 }
+                android.util.Log.i("FastInstaller", "pm install-commit took "
+                        + (System.currentTimeMillis() - commitStart) + "ms (skipVerify=" + options.skipVerification + ")");
                 String commitOut = commitRes.output;
                 boolean commitSuccess = commitOut.contains("Success")
                         || (commitOut.contains("Completed with warning(s)") && !commitOut.contains("Failure"));
