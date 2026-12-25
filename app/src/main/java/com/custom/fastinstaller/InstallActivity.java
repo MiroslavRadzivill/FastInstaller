@@ -817,6 +817,41 @@ public class InstallActivity extends Activity {
         if (!pkg.dangerousPerms.isEmpty()) {
             det.append(getString(R.string.inst_det_perms_line, String.join(", ", pkg.dangerousPerms)));
         }
+        // APK Passport: Signing Block, Play Frosting, ELF 16KB, Anti-Scam combos, Split Diet
+        List<String> passportBadges = new ArrayList<>();
+        if (pkg.signingSchemes != null && !pkg.signingSchemes.isEmpty()) {
+            passportBadges.add("Sig " + pkg.signingSchemes);
+        }
+        if (pkg.playFrosting) passportBadges.add("Play Frosting");
+        if (pkg.sourceStampV2) passportBadges.add("Source Stamp");
+        if (pkg.hasRotationLineage) passportBadges.add("v3 Rotation");
+        if (pkg.elf16kChecked > 0) {
+            if (pkg.elf16kUnaligned.isEmpty()) {
+                passportBadges.add("16KB OK (" + pkg.elf16kChecked + ")");
+            } else {
+                passportBadges.add("⚠ 16KB: " + pkg.elf16kUnaligned.size() + "/" + pkg.elf16kChecked + " unaligned");
+            }
+        }
+        if (!pkg.splitEntries.isEmpty() && pkg.sourceFile != null && pkg.sourceFile.isFile()) {
+            long selectedBytes = 0L;
+            for (PackageInspector.SplitEntryInfo se : pkg.splitEntries) {
+                if (se.size > 0) selectedBytes += se.size;
+            }
+            long rawBytes = pkg.sourceFile.length();
+            if (selectedBytes > 0 && selectedBytes < rawBytes) {
+                CapabilityAndElfInspector.SplitDiet diet =
+                        CapabilityAndElfInspector.computeSplitDiet(rawBytes, selectedBytes);
+                if (diet.savedPercent >= 5) {
+                    passportBadges.add("Split Diet: −" + diet.savedPercent + "%");
+                }
+            }
+        }
+        if (!passportBadges.isEmpty()) {
+            det.append("\nPassport: ").append(String.join("  •  ", passportBadges));
+        }
+        if (!pkg.riskyCombos.isEmpty()) {
+            det.append("\n⚠ ").append(String.join("  •  ", pkg.riskyCombos));
+        }
         pkgDetailsView.setText(det.toString());
 
         // Highlight permission diff header when newly added permissions exist

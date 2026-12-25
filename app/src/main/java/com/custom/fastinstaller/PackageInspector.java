@@ -109,6 +109,15 @@ public final class PackageInspector {
         public int incomingPermsCount;
         public String compatWarning;
 
+        // APK Passport (Signing Block + ELF 16KB + Anti-Scam combos)
+        public String signingSchemes;
+        public boolean playFrosting;
+        public boolean sourceStampV2;
+        public boolean hasRotationLineage;
+        public int elf16kChecked;
+        public final List<String> elf16kUnaligned = new ArrayList<>();
+        public final List<String> riskyCombos = new ArrayList<>();
+
         public String displayFileName;
         public String realFilePath;
     }
@@ -1080,7 +1089,18 @@ public final class PackageInspector {
             }
         } catch (Throwable ignored) {}
 
-        // 2. Native ABIs inside APK
+        // 1b. APK Signing Block (v2/v3/v3.1, Source Stamp, Play Frosting, rotation lineage)
+        try {
+            SigningBlockParser.Info sigInfo = SigningBlockParser.inspect(apkFile);
+            if (sigInfo.hasBlock) {
+                result.signingSchemes = sigInfo.schemesLabel();
+                result.playFrosting = sigInfo.playFrosting;
+                result.sourceStampV2 = sigInfo.sourceStampV2;
+                result.hasRotationLineage = sigInfo.hasRotationLineage;
+            }
+        } catch (Throwable ignored) {}
+
+        // 2. Native ABIs & ELF 16 KB page alignment inside APK
         LinkedHashSet<String> abis = new LinkedHashSet<>();
         try (ZipFile zf = new ZipFile(apkFile)) {
             Enumeration<? extends ZipEntry> en = zf.entries();
@@ -1093,10 +1113,13 @@ public final class PackageInspector {
                     }
                 }
             }
+            CapabilityAndElfInspector.Elf16kReport elfReport = CapabilityAndElfInspector.inspectApkElf16k(zf);
+            result.elf16kChecked = elfReport.arm64LibsChecked;
+            result.elf16kUnaligned.addAll(elfReport.unalignedLibs);
         } catch (Throwable ignored) {}
         result.apkAbis.addAll(abis);
 
-        // 3. Sensitive permissions
+        // 3. Sensitive permissions & anti-scam permission combinations
         if (archiveInfo != null && archiveInfo.requestedPermissions != null) {
             LinkedHashSet<String> perms = new LinkedHashSet<>();
             for (String p : archiveInfo.requestedPermissions) {
@@ -1110,6 +1133,7 @@ public final class PackageInspector {
                 else if ("android.permission.CAMERA".equals(p)) perms.add(tr(R.string.perm_camera));
             }
             result.dangerousPerms.addAll(perms);
+            result.riskyCombos.addAll(CapabilityAndElfInspector.detectRiskyCombos(Arrays.asList(archiveInfo.requestedPermissions)));
         }
 
         // 4. Check ABI compatibility and free storage
