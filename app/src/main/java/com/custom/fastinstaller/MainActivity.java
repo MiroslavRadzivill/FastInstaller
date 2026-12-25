@@ -670,7 +670,11 @@ public class MainActivity extends Activity {
         LinearLayout aboutCard = makeGlassSection();
         addSectionTitle(aboutCard, getString(R.string.sec_about));
         TextView aboutTitle = new TextView(this);
-        aboutTitle.setText(R.string.about_title);
+        String verName = "dev";
+        try {
+            verName = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Throwable ignored) {}
+        aboutTitle.setText(getString(R.string.about_title, verName));
         aboutTitle.setTextColor(textPrimary);
         aboutTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         aboutTitle.setTypeface(Typeface.DEFAULT_BOLD);

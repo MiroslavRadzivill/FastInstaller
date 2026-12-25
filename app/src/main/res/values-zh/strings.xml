@@ -91,7 +91,7 @@
     <string name="pref_dex_title">dex2oat 编译优化</string>
     <string name="pref_user_title">安装用户配置 (--user)</string>
     <string name="sec_about">关于</string>
-    <string name="about_title">快速安装器 v2.6.2</string>
+    <string name="about_title">快速安装器 v%1$s</string>
     <string name="about_sub">作者：Neuromaniac • %1$s</string>
     <string name="spoof_active_fmt">当前：%1$s</string>
     <string name="toast_spoof_on">已开启来源伪装</string>

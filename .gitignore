@@ -11,3 +11,5 @@ build_out/
 *.iml
 .DS_Store
 local.properties
+.deps/
+out/
