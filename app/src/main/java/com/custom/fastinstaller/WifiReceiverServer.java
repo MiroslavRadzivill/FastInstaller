@@ -33,6 +33,7 @@ public final class WifiReceiverServer {
     private Thread timeoutThread;
     private int port = 8088;
     private volatile String token = "";
+    private final SecurityGuards.PinRateLimiter pinLimiter = new SecurityGuards.PinRateLimiter();
 
     public WifiReceiverServer(Context context, Listener listener) {
         this.appContext = context.getApplicationContext();
@@ -47,6 +48,7 @@ public final class WifiReceiverServer {
         if (running) return port;
         int code = 100000 + new java.security.SecureRandom().nextInt(900000);
         token = String.valueOf(code);
+        pinLimiter.reset();
         try {
             serverSocket = new ServerSocket(8088);
             serverSocket.setReuseAddress(true);
@@ -119,6 +121,7 @@ public final class WifiReceiverServer {
                 ServerSocket ss = serverSocket;
                 if (ss == null || ss.isClosed()) break;
                 Socket client = ss.accept();
+                client.setSoTimeout(SecurityGuards.SOCKET_TIMEOUT_MS);
                 new Thread(() -> handleClient(client), "WifiClient").start();
             } catch (Throwable ignored) {
                 if (!running) break;
@@ -156,52 +159,86 @@ public final class WifiReceiverServer {
             String path = parts.length > 1 ? parts[1] : "/";
 
             long contentLength = -1L;
+            int headerCount = 0;
             String line;
             while ((line = readLine(in)) != null && !line.isEmpty()) {
+                headerCount++;
+                if (headerCount > SecurityGuards.MAX_HEADERS) {
+                    sendText(out, "431 Request Header Fields Too Large", "application/json; charset=utf-8", "{\"error\":\"too_many_headers\"}");
+                    return;
+                }
                 int colon = line.indexOf(':');
                 if (colon > 0) {
                     String key = line.substring(0, colon).trim().toLowerCase(Locale.ROOT);
                     String val = line.substring(colon + 1).trim();
                     if ("content-length".equals(key)) {
-                        try { contentLength = Long.parseLong(val); } catch (NumberFormatException ignored) {}
+                        try {
+                            contentLength = Long.parseLong(val);
+                        } catch (NumberFormatException ignored) {
+                            sendText(out, "400 Bad Request", "application/json; charset=utf-8", "{\"error\":\"invalid_content_length\"}");
+                            return;
+                        }
                     }
                 }
             }
 
             String reqToken = extractQueryParam(path, "t");
-            boolean tokenOk = token.isEmpty() || token.equals(reqToken);
 
             if ("POST".equalsIgnoreCase(method) && path.startsWith("/upload")) {
-                if (!tokenOk) {
+                long now = System.currentTimeMillis();
+                long waitMs = pinLimiter.remainingLockoutMs(now);
+                if (waitMs > 0L) {
+                    sendText(out, "429 Too Many Requests", "application/json; charset=utf-8",
+                            "{\"error\":\"too_many_attempts\",\"retry_after_sec\":" + ((waitMs + 999L) / 1000L) + "}");
+                    return;
+                }
+                if (!pinLimiter.verify(token, reqToken, now)) {
                     sendText(out, "403 Forbidden", "application/json; charset=utf-8", "{\"error\":\"invalid_token\"}");
+                    return;
+                }
+                if (!SecurityGuards.isContentLengthAllowed(contentLength, SecurityGuards.MAX_UPLOAD_BYTES)) {
+                    sendText(out, "413 Payload Too Large", "application/json; charset=utf-8", "{\"error\":\"upload_too_large\"}");
                     return;
                 }
                 String fileName = extractQueryParam(path, "name");
                 if (fileName.isEmpty()) fileName = "upload.apk";
-                String safe = fileName.replaceAll("[^a-zA-Z0-9._-]", "_");
-                if (safe.isEmpty()) safe = "upload.apk";
+                String safe = SecurityGuards.sanitizeUploadName(fileName);
 
                 File tmpDir = new File(appContext.getCacheDir(), "tmp_install");
                 if (!tmpDir.exists()) tmpDir.mkdirs();
                 File outFile = new File(tmpDir, "wifi_" + System.currentTimeMillis() + "_" + safe);
 
-                listener.onStatus(appContext.getString(R.string.wifi_status_receiving, fileName));
+                listener.onStatus(appContext.getString(R.string.wifi_status_receiving, safe));
                 long remaining = contentLength;
+                long received = 0L;
+                boolean tooLarge = false;
                 try (FileOutputStream fos = new FileOutputStream(outFile)) {
                     byte[] buf = new byte[65536];
                     while (remaining != 0) {
                         int toRead = remaining > 0 ? (int) Math.min(buf.length, remaining) : buf.length;
                         int n = in.read(buf, 0, toRead);
                         if (n <= 0) break;
+                        received += n;
+                        if (received > SecurityGuards.MAX_UPLOAD_BYTES) {
+                            tooLarge = true;
+                            break;
+                        }
                         fos.write(buf, 0, n);
                         if (remaining > 0) remaining -= n;
                     }
                 }
+                if (tooLarge) {
+                    //noinspection ResultOfMethodCallIgnored
+                    outFile.delete();
+                    sendText(out, "413 Payload Too Large", "application/json; charset=utf-8", "{\"error\":\"upload_too_large\"}");
+                    return;
+                }
 
                 sendText(out, "200 OK", "application/json; charset=utf-8", "{\"ok\":true}");
-                listener.onStatus(appContext.getString(R.string.wifi_status_received, fileName));
+                listener.onStatus(appContext.getString(R.string.wifi_status_received, safe));
                 listener.onFileReceived(outFile);
             } else {
+                boolean tokenOk = token.isEmpty() || SecurityGuards.constantTimeEquals(token, reqToken);
                 sendText(out, "200 OK", "text/html; charset=utf-8", buildUploadHtml(tokenOk ? token : ""));
             }
         } catch (Throwable t) {
@@ -222,6 +259,9 @@ public final class WifiReceiverServer {
                 break;
             } else if (b == '\n') {
                 break;
+            }
+            if (sb.length() >= SecurityGuards.MAX_HEADER_LINE_BYTES) {
+                throw new IllegalStateException("HTTP header line too long");
             }
             sb.append((char) b);
         }

@@ -251,11 +251,14 @@ public final class PackageInspector {
             List<ZipEntry> allObbs = new ArrayList<>();
             ZipEntry nestedBundle = null;
             try (ZipFile zip = new ZipFile(workingFile)) {
+                SecurityGuards.ArchiveQuota quota = new SecurityGuards.ArchiveQuota();
                 Enumeration<? extends ZipEntry> entries = zip.entries();
                 while (entries.hasMoreElements()) {
                     ZipEntry e = entries.nextElement();
                     if (e.isDirectory()) continue;
                     String entryName = e.getName();
+                    quota.recordEntry(entryName);
+                    if (e.getSize() > 0) quota.addBytes(e.getSize());
                     String baseName = new File(entryName).getName();
                     if (entryName.startsWith("__MACOSX/") || baseName.startsWith("._")) continue;
                     String lowerName = entryName.toLowerCase(Locale.ROOT);
@@ -270,14 +273,20 @@ public final class PackageInspector {
                     }
                 }
                 if (allApks.isEmpty() && nestedBundle != null) {
-                    File nestedFile = new File(tmpDir, "nested_" + System.currentTimeMillis() + "_" + sanitizeName(new File(nestedBundle.getName()).getName()));
+                    File nestedFile = new File(tmpDir, "nested_" + System.currentTimeMillis() + "_" + SecurityGuards.sanitizeUploadName(nestedBundle.getName()));
+                    SecurityGuards.ArchiveQuota extractQuota = new SecurityGuards.ArchiveQuota();
                     try (InputStream in = zip.getInputStream(nestedBundle);
                          FileOutputStream out = new FileOutputStream(nestedFile)) {
                         byte[] buf = new byte[65536];
                         int n;
                         while ((n = in.read(buf)) > 0) {
+                            extractQuota.addBytes(n);
                             out.write(buf, 0, n);
                         }
+                    } catch (Exception ex) {
+                        //noinspection ResultOfMethodCallIgnored
+                        nestedFile.delete();
+                        throw ex;
                     }
                     workingFile = nestedFile;
                     result.sourceFile = workingFile;
@@ -288,11 +297,14 @@ public final class PackageInspector {
 
             try (ZipFile zip = new ZipFile(workingFile)) {
                 if (allApks.isEmpty()) {
+                    SecurityGuards.ArchiveQuota nestedQuota = new SecurityGuards.ArchiveQuota();
                     Enumeration<? extends ZipEntry> entries = zip.entries();
                     while (entries.hasMoreElements()) {
                         ZipEntry e = entries.nextElement();
                         if (e.isDirectory()) continue;
                         String entryName = e.getName();
+                        nestedQuota.recordEntry(entryName);
+                        if (e.getSize() > 0) nestedQuota.addBytes(e.getSize());
                         String baseName = new File(entryName).getName();
                         if (entryName.startsWith("__MACOSX/") || baseName.startsWith("._")) continue;
                         String lowerName = entryName.toLowerCase(Locale.ROOT);

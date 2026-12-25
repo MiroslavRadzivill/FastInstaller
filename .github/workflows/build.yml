@@ -61,9 +61,22 @@ jobs:
             echo "::notice::Signing secrets not set; signed with ephemeral CI debug key."
           fi
           WORK_DIR="$RUNNER_TEMP/fi_build" bash scripts/build.sh
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs out/FastInstaller.apk
+          CERT_OUT="$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs out/FastInstaller.apk)"
+          echo "$CERT_OUT"
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$CERT_OUT" | grep -qi "b98bcac70d05e9822a706c5235c61b3e19cf3898ca6504cd556d4bf3085ea103" \
+              || { echo "::error::Unexpected signing certificate SHA-256"; exit 1; }
+          fi
           "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging out/FastInstaller.apk | head -n 5
-          sha256sum out/FastInstaller.apk > out/FastInstaller-SHA256SUMS
+          (cd out && sha256sum FastInstaller.apk > FastInstaller-SHA256SUMS)
+
+      - name: Run pure-Java unit tests
+        run: |
+          mkdir -p "$RUNNER_TEMP/fi_tests"
+          javac -source 11 -target 11 -encoding UTF-8 -d "$RUNNER_TEMP/fi_tests" \
+            app/src/main/java/com/custom/fastinstaller/SecurityGuards.java \
+            tests/SecurityGuardsTest.java
+          java -cp "$RUNNER_TEMP/fi_tests" SecurityGuardsTest
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
