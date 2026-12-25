@@ -73,10 +73,20 @@ jobs:
             out/FastInstaller.apk
             out/FastInstaller-SHA256SUMS
 
-      - name: Publish GitHub Release on tag (when signing secrets present)
-        if: startsWith(github.ref, 'refs/tags/v') && env.HAS_SIGNING == 'true'
+      - name: Check signing secrets
+        id: signing
         env:
-          HAS_SIGNING: ${{ secrets.SIGNING_KEYSTORE_BASE64 != '' }}
+          KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "has_signing=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_signing=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish GitHub Release on tag (when signing secrets present)
+        if: startsWith(github.ref, 'refs/tags/v') && steps.signing.outputs.has_signing == 'true'
+        env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release upload "$GITHUB_REF_NAME" out/FastInstaller.apk out/FastInstaller-SHA256SUMS --clobber \
