@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.6.3
+- **APK Passport:** inspects APK Signing Block v2/v3/v3.1, Play Frosting metadata, 16 KB ELF page alignment, anti-scam permission combinations, and Split Diet details directly in the install dialog.
+- **Wi-Fi receiver security hardening:** PIN retry/upload/archive quotas with `SecurityGuardsTest` and signing certificate check.
+- **Reproducible CI builds:** added `scripts/build.sh`, `version.properties`, dynamic `about_title`, and tag-based signed GitHub Releases.
+
 ## v2.6.2
 - **Fixed offline ~1 min install hang (`com.google.android.verifier` / `verifier_timeout=17000`):** temporarily caps `verifier_timeout=100` (and `upload_apk_enable=0`, `verifier_verify_adb_installs=0`, `package_verifier_enable=0`) around `pm install-commit` when Instant Commit is enabled, restoring exact original values in `finally`. Verified offline on HyperOS: `0.96s` real time!
 - Added `pm install-commit` timing log (`Log.i("FastInstaller", ...)`) for diagnostics.
