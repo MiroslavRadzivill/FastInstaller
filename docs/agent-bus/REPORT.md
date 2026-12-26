@@ -22,3 +22,7 @@
 
 ## Обновление: удаление Causal Bus
 - Удалён `Read-Only Causal Bus v1` (`CausalBusProvider.java` и `READ_CAUSAL_BUS` из манифеста).
+
+## Финальный статус (`ff75409`, CI `51839871105` = `success`)
+- CI зелёный; свежий подписанный APK `CN=Neuromaniac AI` передан пользователю.
+- Остаток на следующий шаг (по ревью Muse): явная пометка про Developer Verification в диалоге установки, аудит лимитов `WifiReceiverServer.java` и пересмотр дефолтных флагов.
