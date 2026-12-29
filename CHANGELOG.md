@@ -1,5 +1,10 @@
 # Changelog
 
+## v3.0.1
+- **Fixed stepper label clipping:** switched `InstallActivity` progress stepper to a 2-row layout (aligned dots/lines row + equal-weight full-width labels row) so labels never clip (`Подготовка` / `Установка` / `dex2oat`).
+- **Cleaner completion state:** localized live timer (`%1$s с` / `%1$s s`), removed duplicate timer next to `Installed in X.XX s`, tinted progress bar green on completion, and localized `16 КБ ELF` / `4 КБ ELF` chips.
+- **Unclipped notification actions:** shortened action labels (`Info` / `Delete`, `Инфо` / `Удалить`) so all 3 buttons fit cleanly without ellipsis in HyperOS notification shade.
+
 ## v3.0.0
 - **Obsidian / OLED / Porcelain Light themes & selectable accents:** crisp minimal glass palette in `GlassUi.java` with **Ice**, **Indigo**, **Emerald**, and **Dynamic (Monet)** accent options, AA/AAA contrast-safe button text (`accentContrast`), tabular numerals (`tnum`), and a single subtle top glow (no multi-orb blur soup).
 - **Smart-Verdict & interactive APK Passport (`InstallActivity`):** green/amber/red verdict banner directly under the header plus horizontally scrollable Passport chips (`V2/V3/V3.1`, `Play Frosting`, `Source Stamp`, `v3 Rotation`, `16 KB ELF`, `Split Diet −%`, `Risks`) with tap-to-explain captions.

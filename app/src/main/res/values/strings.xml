@@ -42,8 +42,8 @@
     <string name="notif_error_title">Install failed: %1$s</string>
     <string name="notif_error_pkg_line">Package: %1$s • %2$s</string>
     <string name="notif_action_open">Open</string>
-    <string name="notif_action_app_info">App info</string>
-    <string name="notif_action_delete_apk">Delete APK</string>
+    <string name="notif_action_app_info">Info</string>
+    <string name="notif_action_delete_apk">Delete</string>
     <string name="quick_title">Quick install</string>
     <string name="quick_sub">Recent APKs and archives in Downloads</string>
     <string name="quick_empty">No recent files found in Download.\nPick a file manually or grant storage access.</string>
@@ -308,12 +308,15 @@
     <string name="step_install">Install</string>
     <string name="step_dexopt">dex2oat</string>
     <string name="inst_done_in_sec">Installed in %1$s s</string>
+    <string name="inst_timer_sec">%1$s s</string>
     <string name="inst_source_chip">Source: %1$s</string>
     <string name="chip_sig_desc">APK Signature Block schemes: %1$s</string>
     <string name="chip_unsigned_desc">No valid APK signature detected</string>
     <string name="chip_frosting_desc">Google Play Frosting metadata is present in APK Signing Block</string>
     <string name="chip_stamp_desc">Play Source Stamp v2 verified in Signing Block</string>
     <string name="chip_rotation_desc">APK uses v3/v3.1 key rotation lineage</string>
+    <string name="chip_elf_ok_short">16 KB ELF ✓</string>
+    <string name="chip_elf_warn_short">4 KB ELF ⚠</string>
     <string name="chip_elf_ok_desc">All %1$d native .so libraries are 16 KB page-aligned</string>
     <string name="chip_elf_warn_desc">%1$d of %2$d native libraries are not 16 KB aligned</string>
     <string name="chip_diet_desc">Split Diet skips unused ABIs/locales, saving %1$d%% (~%2$s)</string>

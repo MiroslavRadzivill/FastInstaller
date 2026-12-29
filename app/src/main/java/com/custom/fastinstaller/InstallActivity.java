@@ -127,7 +127,8 @@ public class InstallActivity extends Activity {
         public void run() {
             if (!isInstalling || elapsedTimerView == null || isFinishing() || isDestroyed()) return;
             long ms = Math.max(0L, SystemClock.elapsedRealtime() - installStartMs);
-            elapsedTimerView.setText(String.format(Locale.getDefault(), "%.1f s", ms / 1000.0));
+            String sec = String.format(Locale.getDefault(), "%.1f", ms / 1000.0);
+            elapsedTimerView.setText(getString(R.string.inst_timer_sec, sec));
             mainHandler.postDelayed(this, 100L);
         }
     };
@@ -496,43 +497,51 @@ public class InstallActivity extends Activity {
         pbBoxLp.topMargin = dp(10);
 
         stepperRow = new LinearLayout(this);
-        stepperRow.setOrientation(LinearLayout.HORIZONTAL);
-        stepperRow.setGravity(Gravity.CENTER_VERTICAL);
-        int[] stepTitles = {R.string.step_prepare, R.string.step_install, R.string.step_dexopt};
-        for (int i = 0; i < 3; i++) {
-            LinearLayout stepCol = new LinearLayout(this);
-            stepCol.setOrientation(LinearLayout.VERTICAL);
-            stepCol.setGravity(Gravity.CENTER_HORIZONTAL);
+        stepperRow.setOrientation(LinearLayout.VERTICAL);
 
+        LinearLayout dotsRow = new LinearLayout(this);
+        dotsRow.setOrientation(LinearLayout.HORIZONTAL);
+        dotsRow.setGravity(Gravity.CENTER_VERTICAL);
+        for (int i = 0; i < 3; i++) {
             TextView dot = new TextView(this);
             dot.setText(String.valueOf(i + 1));
             dot.setGravity(Gravity.CENTER);
             dot.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
             dot.setTypeface(Typeface.DEFAULT_BOLD);
             stepDots[i] = dot;
-            stepCol.addView(dot, new LinearLayout.LayoutParams(dp(20), dp(20)));
-
-            TextView lbl = new TextView(this);
-            lbl.setText(stepTitles[i]);
-            lbl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
-            lbl.setSingleLine(true);
-            lbl.setPadding(0, dp(3), 0, 0);
-            stepLabels[i] = lbl;
-            stepCol.addView(lbl);
-
-            stepperRow.addView(stepCol, new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            dotsRow.addView(dot, new LinearLayout.LayoutParams(dp(20), dp(20)));
             if (i < 2) {
                 View line = new View(this);
                 line.setBackgroundColor(separatorColor);
                 stepLines[i] = line;
                 LinearLayout.LayoutParams lineLp = new LinearLayout.LayoutParams(0, dp(2), 1f);
-                lineLp.leftMargin = dp(6);
-                lineLp.rightMargin = dp(6);
-                lineLp.bottomMargin = dp(14);
-                stepperRow.addView(line, lineLp);
+                lineLp.leftMargin = dp(8);
+                lineLp.rightMargin = dp(8);
+                dotsRow.addView(line, lineLp);
             }
         }
+        stepperRow.addView(dotsRow, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        LinearLayout labelsRow = new LinearLayout(this);
+        labelsRow.setOrientation(LinearLayout.HORIZONTAL);
+        int[] stepTitles = {R.string.step_prepare, R.string.step_install, R.string.step_dexopt};
+        int[] stepGravities = {Gravity.START, Gravity.CENTER_HORIZONTAL, Gravity.END};
+        for (int i = 0; i < 3; i++) {
+            TextView lbl = new TextView(this);
+            lbl.setText(stepTitles[i]);
+            lbl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+            lbl.setSingleLine(true);
+            lbl.setEllipsize(TextUtils.TruncateAt.END);
+            lbl.setGravity(stepGravities[i]);
+            lbl.setPadding(0, dp(4), 0, 0);
+            stepLabels[i] = lbl;
+            labelsRow.addView(lbl, new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        }
+        stepperRow.addView(labelsRow, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
         LinearLayout.LayoutParams srLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         srLp.bottomMargin = dp(10);
@@ -1107,10 +1116,13 @@ public class InstallActivity extends Activity {
         if (rollbackBtn != null) rollbackBtn.setVisibility(View.GONE);
         progressBox.setVisibility(View.VISIBLE);
         horizontalProgress.setProgress(0);
+        horizontalProgress.setProgressTintList(ColorStateList.valueOf(accentColor));
         updateStepper(0, false);
         progressText.setTextColor(textSecondary);
         progressText.setText(uninstallKeepingData ? R.string.inst_removing_old : R.string.notif_preparing);
-        elapsedTimerView.setText("0.0 s");
+        elapsedTimerView.setVisibility(View.VISIBLE);
+        elapsedTimerView.setText(getString(R.string.inst_timer_sec,
+                String.format(Locale.getDefault(), "%.1f", 0.0)));
         mainHandler.removeCallbacks(elapsedTicker);
         mainHandler.postDelayed(elapsedTicker, 100L);
         cancelBtn.setEnabled(true);
@@ -1170,9 +1182,10 @@ public class InstallActivity extends Activity {
                 long elapsedMs = Math.max(0L, SystemClock.elapsedRealtime() - installStartMs);
                 String secStr = String.format(Locale.getDefault(), "%.2f", elapsedMs / 1000.0);
                 horizontalProgress.setProgress(100);
+                horizontalProgress.setProgressTintList(ColorStateList.valueOf(GlassUi.success(isDark)));
                 updateStepper(3, true);
                 progressBox.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-                elapsedTimerView.setText(secStr + " s");
+                elapsedTimerView.setVisibility(View.GONE);
                 cancelBtn.setEnabled(true);
                 cancelBtn.setText(R.string.btn_done);
                 progressText.setTextColor(GlassUi.success(isDark));
@@ -1415,10 +1428,10 @@ public class InstallActivity extends Activity {
         }
         if (pkg.elf16kChecked > 0) {
             if (pkg.elf16kUnaligned.isEmpty()) {
-                addPassportChip("16 KB ELF ✓", GlassUi.success(isDark),
+                addPassportChip(getString(R.string.chip_elf_ok_short), GlassUi.success(isDark),
                         getString(R.string.chip_elf_ok_desc, pkg.elf16kChecked));
             } else {
-                addPassportChip("4 KB ELF ⚠", GlassUi.warning(isDark),
+                addPassportChip(getString(R.string.chip_elf_warn_short), GlassUi.warning(isDark),
                         getString(R.string.chip_elf_warn_desc, pkg.elf16kUnaligned.size(), pkg.elf16kChecked));
             }
         }

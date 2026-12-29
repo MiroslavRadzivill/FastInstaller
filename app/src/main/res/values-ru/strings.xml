@@ -42,8 +42,8 @@
     <string name="notif_error_title">Ошибка установки: %1$s</string>
     <string name="notif_error_pkg_line">Пакет: %1$s • %2$s</string>
     <string name="notif_action_open">Открыть</string>
-    <string name="notif_action_app_info">О приложении</string>
-    <string name="notif_action_delete_apk">Удалить APK</string>
+    <string name="notif_action_app_info">Инфо</string>
+    <string name="notif_action_delete_apk">Удалить</string>
     <string name="quick_title">Быстрая установка</string>
     <string name="quick_sub">Недавние APK и архивы в загрузках</string>
     <string name="quick_empty">Недавние файлы в Download не найдены.\nВыберите файл вручную или выдайте доступ к хранилищу.</string>
@@ -308,12 +308,15 @@
     <string name="step_install">Установка</string>
     <string name="step_dexopt">dex2oat</string>
     <string name="inst_done_in_sec">Установлено за %1$s с</string>
+    <string name="inst_timer_sec">%1$s с</string>
     <string name="inst_source_chip">Источник: %1$s</string>
     <string name="chip_sig_desc">Схемы подписи APK Signing Block: %1$s</string>
     <string name="chip_unsigned_desc">Действительная подпись APK не найдена</string>
     <string name="chip_frosting_desc">В блоке подписи есть метаданные Google Play Frosting</string>
     <string name="chip_stamp_desc">Присутствует метка происхождения Play Source Stamp v2</string>
     <string name="chip_rotation_desc">APK использует ротацию ключей v3/v3.1</string>
+    <string name="chip_elf_ok_short">16 КБ ELF ✓</string>
+    <string name="chip_elf_warn_short">4 КБ ELF ⚠</string>
     <string name="chip_elf_ok_desc">Все %1$d библиотек .so выровнены под страницы 16 КБ</string>
     <string name="chip_elf_warn_desc">%1$d из %2$d библиотек .so не выровнены под 16 КБ</string>
     <string name="chip_diet_desc">Split Diet пропускает лишние ABI/локали: экономия %1$d%% (~%2$s)</string>
