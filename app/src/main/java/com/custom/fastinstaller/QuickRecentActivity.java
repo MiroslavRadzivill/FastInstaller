@@ -69,7 +69,7 @@ public class QuickRecentActivity extends Activity {
 
         LinearLayout sheet = new LinearLayout(this);
         sheet.setOrientation(LinearLayout.VERTICAL);
-        sheet.setBackground(GlassUi.makeLiquidGlass(this, 28, true, false));
+        sheet.setBackground(GlassUi.makeSheetSurface(this, 28));
         sheet.setElevation(dp(24));
         sheet.setPadding(dp(20), dp(12), dp(20), dp(18));
         sheet.setClickable(true);
@@ -195,7 +195,7 @@ public class QuickRecentActivity extends Activity {
         Button pickBtn = new Button(this);
         pickBtn.setText(R.string.quick_pick_file);
         pickBtn.setAllCaps(false);
-        pickBtn.setTextColor(Color.WHITE);
+        pickBtn.setTextColor(GlassUi.accentContrast(this));
         pickBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         pickBtn.setTypeface(Typeface.DEFAULT_BOLD);
         pickBtn.setBackground(GlassUi.makeTintedGlassPill(this, 22));

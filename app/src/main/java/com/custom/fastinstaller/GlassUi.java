@@ -2,14 +2,9 @@ package com.custom.fastinstaller;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
-import android.app.WallpaperColors;
-import android.app.WallpaperManager;
 import android.content.Context;
 import android.content.res.ColorStateList;
-import android.content.res.Configuration;
 import android.graphics.Color;
-import android.graphics.RenderEffect;
-import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
@@ -27,17 +22,19 @@ import android.view.WindowInsetsController;
 import android.view.animation.OvershootInterpolator;
 import android.widget.FrameLayout;
 import android.widget.Switch;
+import android.widget.TextView;
 
 import java.util.Arrays;
 
 public final class GlassUi {
 
-    private static final OvershootInterpolator SPRING = new OvershootInterpolator(1.6f);
+    private static final OvershootInterpolator SPRING = new OvershootInterpolator(1.5f);
 
     private GlassUi() {}
 
     public static final class ThemePalette {
         public final boolean dark;
+        public final boolean oled;
         public final int accent;
         public final int accentBright;
         public final int accentDeep;
@@ -47,10 +44,12 @@ public final class GlassUi {
         public final int bgTop;
         public final int bgMid;
         public final int bgBot;
+        public final int surface;
 
-        ThemePalette(boolean dark, int accent, int accentBright, int accentDeep,
-                     int orb1, int orb2, int orb3, int bgTop, int bgMid, int bgBot) {
+        ThemePalette(boolean dark, boolean oled, int accent, int accentBright, int accentDeep,
+                     int orb1, int orb2, int orb3, int bgTop, int bgMid, int bgBot, int surface) {
             this.dark = dark;
+            this.oled = oled;
             this.accent = accent;
             this.accentBright = accentBright;
             this.accentDeep = accentDeep;
@@ -60,12 +59,12 @@ public final class GlassUi {
             this.bgTop = bgTop;
             this.bgMid = bgMid;
             this.bgBot = bgBot;
+            this.surface = surface;
         }
     }
 
     public static boolean isDark(Context ctx) {
-        return (ctx.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
-                == Configuration.UI_MODE_NIGHT_YES;
+        return !"light".equals(PrefsHelper.getThemeMode(ctx));
     }
 
     public static int dp(Context ctx, int v) {
@@ -74,84 +73,115 @@ public final class GlassUi {
     }
 
     public static int textPrimary(boolean dark) {
-        return dark ? 0xFFF8FAFC : 0xFF0F172A;
+        return dark ? 0xFFF5F7FB : 0xFF0F172A;
     }
 
     public static int textSecondary(boolean dark) {
-        return dark ? 0xFFB0BDD0 : 0xFF526075;
+        return dark ? 0xFF94A3B8 : 0xFF526075;
     }
 
     public static int accent(Context ctx) {
         return resolvePalette(ctx).accent;
     }
 
+    public static int canvasColor(Context ctx) {
+        return resolvePalette(ctx).bgMid;
+    }
+
+    public static int surfaceColor(Context ctx) {
+        return resolvePalette(ctx).surface;
+    }
+
+    public static int accentContrast(Context ctx) {
+        return contrastOn(resolvePalette(ctx).accent);
+    }
+
+    public static int contrastOn(int bgColor) {
+        double r = Color.red(bgColor) / 255.0;
+        double g = Color.green(bgColor) / 255.0;
+        double b = Color.blue(bgColor) / 255.0;
+        double lum = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+        return lum > 0.42 ? 0xFF090D16 : Color.WHITE;
+    }
+
+    private static double lin(double c) {
+        return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+    }
+
     public static int success(boolean dark) {
         return dark ? 0xFF34D399 : 0xFF059669;
+    }
+
+    public static int warning(boolean dark) {
+        return dark ? 0xFFFBBF24 : 0xFFB45309;
     }
 
     public static int danger(boolean dark) {
         return dark ? 0xFFF87171 : 0xFFDC2626;
     }
 
+    public static void applyTnum(TextView tv) {
+        if (tv != null && Build.VERSION.SDK_INT >= 21) {
+            tv.setFontFeatureSettings("tnum");
+        }
+    }
+
     /**
-     * Extracts dynamic Monet (API 31+) & WallpaperColors (API 27+) palette matching the phone's wallpaper and theme.
+     * Resolves Obsidian / OLED / Porcelain Light theme with selectable Ice / Indigo / Emerald / Dynamic accent.
      */
     public static ThemePalette resolvePalette(Context ctx) {
-        boolean dark = isDark(ctx);
-        int baseAccent = dark ? 0xFF3B82F6 : 0xFF2563EB;
-        int bright = dark ? 0xFF60A5FA : 0xFF3B82F6;
-        int deep = dark ? 0xFF1D4ED8 : 0xFF1D4ED8;
-        int o1 = baseAccent;
-        int o2 = 0xFF06B6D4;
-        int o3 = 0xFF6366F1;
-        int bgTop = dark ? 0xFF060B16 : 0xFFE6EEFF;
-        int bgMid = dark ? 0xFF0B1324 : 0xFFF2F6FC;
-        int bgBot = dark ? 0xFF050811 : 0xFFE3ECFA;
+        String mode = PrefsHelper.getThemeMode(ctx);
+        String accentStyle = PrefsHelper.getAccentStyle(ctx);
+        boolean dark = !"light".equals(mode);
+        boolean oled = "oled".equals(mode);
 
-        if (Build.VERSION.SDK_INT >= 31) {
+        int bgTop;
+        int bgMid;
+        int bgBot;
+        int surface;
+        if (oled) {
+            bgTop = 0xFF040508;
+            bgMid = 0xFF000000;
+            bgBot = 0xFF000000;
+            surface = 0xFF0E1015;
+        } else if (dark) {
+            bgTop = 0xFF0E1118;
+            bgMid = 0xFF0C0E14;
+            bgBot = 0xFF090B10;
+            surface = 0xFF151822;
+        } else {
+            bgTop = 0xFFF8FAFC;
+            bgMid = 0xFFF5F6FA;
+            bgBot = 0xFFECEFF5;
+            surface = 0xFFFFFFFF;
+        }
+
+        int baseAccent;
+        int bright;
+        int deep;
+        if ("indigo".equals(accentStyle)) {
+            baseAccent = dark ? 0xFF818CF8 : 0xFF4F46E5;
+            bright = dark ? 0xFFA5B4FC : 0xFF6366F1;
+            deep = dark ? 0xFF4F46E5 : 0xFF3730A3;
+        } else if ("emerald".equals(accentStyle)) {
+            baseAccent = dark ? 0xFF34D399 : 0xFF059669;
+            bright = dark ? 0xFF6EE7B7 : 0xFF10B981;
+            deep = dark ? 0xFF059669 : 0xFF047857;
+        } else {
+            baseAccent = dark ? 0xFF5EC8FF : 0xFF0284C7;
+            bright = dark ? 0xFF93DCFF : 0xFF38BDF8;
+            deep = dark ? 0xFF0EA5E9 : 0xFF0369A1;
+        }
+
+        if ("dynamic".equals(accentStyle) && Build.VERSION.SDK_INT >= 31) {
             try {
-                int sysAcc = ctx.getColor(dark ? android.R.color.system_accent1_400 : android.R.color.system_accent1_600);
-                int sysBright = ctx.getColor(dark ? android.R.color.system_accent1_200 : android.R.color.system_accent1_400);
-                int sysDeep = ctx.getColor(dark ? android.R.color.system_accent1_600 : android.R.color.system_accent1_700);
-                int sys2 = ctx.getColor(android.R.color.system_accent2_400);
-                int sys3 = ctx.getColor(android.R.color.system_accent3_400);
-                baseAccent = sysAcc;
-                bright = sysBright;
-                deep = sysDeep;
-                o1 = sysAcc;
-                o2 = sys2;
-                o3 = sys3;
-                if (dark) {
-                    int n900 = ctx.getColor(android.R.color.system_neutral1_900);
-                    bgTop = blendColors(n900, 0xFF000000, 0.55f);
-                    bgMid = blendColors(n900, sysAcc, 0.08f);
-                    bgBot = blendColors(n900, 0xFF000000, 0.70f);
-                } else {
-                    int n50 = ctx.getColor(android.R.color.system_neutral1_50);
-                    bgTop = blendColors(n50, sysAcc, 0.12f);
-                    bgMid = n50;
-                    bgBot = blendColors(n50, sys2, 0.14f);
-                }
+                baseAccent = ctx.getColor(dark ? android.R.color.system_accent1_400 : android.R.color.system_accent1_600);
+                bright = ctx.getColor(dark ? android.R.color.system_accent1_200 : android.R.color.system_accent1_400);
+                deep = ctx.getColor(dark ? android.R.color.system_accent1_600 : android.R.color.system_accent1_700);
             } catch (Throwable ignored) {}
         }
 
-        if (Build.VERSION.SDK_INT >= 27) {
-            try {
-                WallpaperManager wm = WallpaperManager.getInstance(ctx);
-                WallpaperColors wc = wm != null ? wm.getWallpaperColors(WallpaperManager.FLAG_SYSTEM) : null;
-                if (wc != null) {
-                    o1 = wc.getPrimaryColor().toArgb();
-                    if (wc.getSecondaryColor() != null) {
-                        o2 = wc.getSecondaryColor().toArgb();
-                    }
-                    if (wc.getTertiaryColor() != null) {
-                        o3 = wc.getTertiaryColor().toArgb();
-                    }
-                }
-            } catch (Throwable ignored) {}
-        }
-
-        return new ThemePalette(dark, baseAccent, bright, deep, o1, o2, o3, bgTop, bgMid, bgBot);
+        return new ThemePalette(dark, oled, baseAccent, bright, deep, baseAccent, deep, bright, bgTop, bgMid, bgBot, surface);
     }
 
     /**
@@ -200,94 +230,84 @@ public final class GlassUi {
     }
 
     /**
-     * Builds an ambient colorful backdrop using the user's wallpaper/Monet palette, blurred on API 31+.
+     * Builds a crisp Obsidian / OLED / Porcelain canvas with a single subtle top radial accent glow.
      */
     public static View createAmbientBackdrop(Context ctx) {
         ThemePalette pal = resolvePalette(ctx);
         FrameLayout layer = new FrameLayout(ctx);
 
         GradientDrawable base = new GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
+                GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[]{pal.bgTop, pal.bgMid, pal.bgBot}
         );
         layer.setBackground(base);
 
-        addOrb(ctx, layer, pal.orb1, pal.dark ? 0x6E : 0x52, 360, 200,
-                Gravity.TOP | Gravity.START, -90, -70, 0, 0);
-        addOrb(ctx, layer, pal.orb2, pal.dark ? 0x55 : 0x42, 320, 180,
-                Gravity.CENTER_VERTICAL | Gravity.END, 0, 0, -110, 0);
-        addOrb(ctx, layer, pal.orb3, pal.dark ? 0x5C : 0x45, 340, 180,
-                Gravity.BOTTOM | Gravity.START, -60, 0, 0, -80);
-
-        if (Build.VERSION.SDK_INT >= 31) {
-            layer.setRenderEffect(RenderEffect.createBlurEffect(96f, 96f, Shader.TileMode.CLAMP));
-        }
-        return layer;
-    }
-
-    private static void addOrb(Context ctx, FrameLayout parent, int rgbColor, int alphaByte,
-                               int sizeDp, int radiusDp, int gravity,
-                               int leftDp, int topDp, int rightDp, int bottomDp) {
-        View orb = new View(ctx);
-        int start = withAlpha(rgbColor, alphaByte);
-        int end = withAlpha(rgbColor, 0);
+        View topGlow = new View(ctx);
+        int start = withAlpha(pal.accent, pal.oled ? 0x10 : (pal.dark ? 0x18 : 0x14));
+        int end = withAlpha(pal.accent, 0);
         GradientDrawable g = new GradientDrawable();
         g.setShape(GradientDrawable.OVAL);
         g.setColors(new int[]{start, end});
         g.setGradientType(GradientDrawable.RADIAL_GRADIENT);
-        g.setGradientRadius(dp(ctx, radiusDp));
-        orb.setBackground(g);
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(dp(ctx, sizeDp), dp(ctx, sizeDp));
-        lp.gravity = gravity;
-        lp.leftMargin = dp(ctx, leftDp);
-        lp.topMargin = dp(ctx, topDp);
-        lp.rightMargin = dp(ctx, rightDp);
-        lp.bottomMargin = dp(ctx, bottomDp);
-        parent.addView(orb, lp);
+        g.setGradientRadius(dp(ctx, 260));
+        topGlow.setBackground(g);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(dp(ctx, 480), dp(ctx, 320));
+        lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+        lp.topMargin = -dp(ctx, 160);
+        layer.addView(topGlow, lp);
+        return layer;
     }
 
     public static Drawable makeLiquidGlass(Context ctx, int radiusDp, boolean popup, boolean floatingBar) {
-        boolean dark = isDark(ctx);
+        ThemePalette pal = resolvePalette(ctx);
         int r = dp(ctx, radiusDp);
         int borderPx = Math.max(1, dp(ctx, 1));
 
-        GradientDrawable rim = new GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                dark ? new int[]{0x80FFFFFF, 0x1AFFFFFF, 0x40FFFFFF}
-                     : new int[]{0xFFFFFFFF, 0x4D94A3B8, 0xB3FFFFFF}
-        );
-        rim.setCornerRadius(r);
-
         int bodyColor;
+        int borderColor;
         if (popup) {
-            bodyColor = dark ? 0xB3121826 : 0xD4FFFFFF;
+            bodyColor = pal.dark ? withAlpha(pal.surface, 0xF2) : 0xFCFFFFFF;
+            borderColor = pal.dark ? 0x24FFFFFF : 0x180F172A;
         } else if (floatingBar) {
-            bodyColor = dark ? 0xCC131A29 : 0xDEFFFFFF;
+            bodyColor = pal.dark ? withAlpha(pal.surface, 0xE6) : 0xF5FFFFFF;
+            borderColor = pal.dark ? 0x22FFFFFF : 0x180F172A;
         } else {
-            bodyColor = dark ? 0x73182236 : 0xA6FFFFFF;
+            bodyColor = pal.dark ? withAlpha(pal.surface, 0xEB) : 0xFFFFFFFF;
+            borderColor = pal.dark ? 0x18FFFFFF : 0x120F172A;
         }
+
+        GradientDrawable gd = new GradientDrawable();
+        gd.setColor(bodyColor);
+        gd.setCornerRadius(r);
+        gd.setStroke(borderPx, borderColor);
+        return gd;
+    }
+
+    public static Drawable makeSheetSurface(Context ctx, int topRadiusDp) {
+        ThemePalette pal = resolvePalette(ctx);
+        float r = dp(ctx, topRadiusDp);
+        int borderPx = Math.max(1, dp(ctx, 1));
+        float[] outer = new float[]{r, r, r, r, 0, 0, 0, 0};
+
+        GradientDrawable rim = new GradientDrawable();
+        rim.setColor(pal.dark ? 0x24FFFFFF : 0x1A0F172A);
+        rim.setCornerRadii(outer);
+
+        float ri = Math.max(0, r - borderPx);
         GradientDrawable body = new GradientDrawable();
-        body.setColor(bodyColor);
-        body.setCornerRadius(Math.max(0, r - borderPx));
+        body.setColor(pal.dark ? withAlpha(pal.surface, 0xFA) : 0xFFFFFFFF);
+        body.setCornerRadii(new float[]{ri, ri, ri, ri, 0, 0, 0, 0});
 
-        GradientDrawable sheen = new GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                dark ? new int[]{0x1CFFFFFF, 0x00FFFFFF}
-                     : new int[]{0x4DFFFFFF, 0x00FFFFFF}
-        );
-        sheen.setCornerRadius(Math.max(0, r - borderPx));
-
-        LayerDrawable ld = new LayerDrawable(new Drawable[]{rim, body, sheen});
-        ld.setLayerInset(1, borderPx, borderPx, borderPx, borderPx);
-        ld.setLayerInset(2, borderPx, borderPx, borderPx, borderPx);
+        LayerDrawable ld = new LayerDrawable(new Drawable[]{rim, body});
+        ld.setLayerInset(1, borderPx, borderPx, borderPx, 0);
         return ld;
     }
 
     public static Drawable makeSubSurface(Context ctx, int radiusDp) {
-        boolean dark = isDark(ctx);
+        ThemePalette pal = resolvePalette(ctx);
         GradientDrawable gd = new GradientDrawable();
-        gd.setColor(dark ? 0x401E293B : 0x73E2E8F0);
-        gd.setStroke(Math.max(1, dp(ctx, 1)), dark ? 0x26FFFFFF : 0x55FFFFFF);
+        gd.setColor(pal.oled ? 0xFF14171F : (pal.dark ? 0xFF1B202C : 0xFFF1F4F9));
+        gd.setStroke(Math.max(1, dp(ctx, 1)), pal.dark ? 0x14FFFFFF : 0x120F172A);
         gd.setCornerRadius(dp(ctx, radiusDp));
         return gd;
     }
@@ -295,53 +315,25 @@ public final class GlassUi {
     public static Drawable makeTintedGlassPill(Context ctx, int radiusDp) {
         ThemePalette pal = resolvePalette(ctx);
         int r = dp(ctx, radiusDp);
-        int borderPx = Math.max(1, dp(ctx, 1));
-
-        GradientDrawable rim = new GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                new int[]{
-                        withAlpha(pal.accentBright, pal.dark ? 0xB3 : 0xCC),
-                        withAlpha(pal.accent, 0x33),
-                        withAlpha(pal.accentBright, 0x80)
-                }
-        );
-        rim.setCornerRadius(r);
 
         GradientDrawable fill = new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{
-                        withAlpha(pal.accent, pal.dark ? 0xD9 : 0xEB),
-                        withAlpha(pal.accentDeep, pal.dark ? 0xBF : 0xE0)
-                }
+                new int[]{pal.accent, blendColors(pal.accent, pal.accentDeep, 0.35f)}
         );
-        fill.setCornerRadius(Math.max(0, r - borderPx));
-
-        LayerDrawable ld = new LayerDrawable(new Drawable[]{rim, fill});
-        ld.setLayerInset(1, borderPx, borderPx, borderPx, borderPx);
-
-        return wrapRipple(ctx, ld, r);
+        fill.setCornerRadius(r);
+        fill.setStroke(Math.max(1, dp(ctx, 1)), withAlpha(pal.accentBright, pal.dark ? 0x55 : 0x33));
+        return wrapRipple(ctx, fill, r);
     }
 
     public static Drawable makeClearGlassPill(Context ctx, int radiusDp) {
-        boolean dark = isDark(ctx);
+        ThemePalette pal = resolvePalette(ctx);
         int r = dp(ctx, radiusDp);
-        int borderPx = Math.max(1, dp(ctx, 1));
-
-        GradientDrawable rim = new GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                dark ? new int[]{0x66FFFFFF, 0x1AFFFFFF, 0x33FFFFFF}
-                     : new int[]{0xE6FFFFFF, 0x4D94A3B8, 0x99FFFFFF}
-        );
-        rim.setCornerRadius(r);
 
         GradientDrawable fill = new GradientDrawable();
-        fill.setColor(dark ? 0x4D243249 : 0x99FFFFFF);
-        fill.setCornerRadius(Math.max(0, r - borderPx));
-
-        LayerDrawable ld = new LayerDrawable(new Drawable[]{rim, fill});
-        ld.setLayerInset(1, borderPx, borderPx, borderPx, borderPx);
-
-        return wrapRipple(ctx, ld, r);
+        fill.setColor(pal.oled ? 0xFF161922 : (pal.dark ? 0xFF1F2533 : 0xFFF1F4F9));
+        fill.setStroke(Math.max(1, dp(ctx, 1)), pal.dark ? 0x1FFFFFFF : 0x1A0F172A);
+        fill.setCornerRadius(r);
+        return wrapRipple(ctx, fill, r);
     }
 
     public static Drawable makeBadgePill(Context ctx, int fillColor, int strokeColor, int radiusDp) {
@@ -357,7 +349,7 @@ public final class GlassUi {
         Arrays.fill(radii, radiusPx);
         ShapeDrawable mask = new ShapeDrawable(new RoundRectShape(radii, null, null));
         mask.getPaint().setColor(Color.WHITE);
-        int rippleColor = isDark(ctx) ? 0x33FFFFFF : 0x22000000;
+        int rippleColor = isDark(ctx) ? 0x2EFFFFFF : 0x1A0F172A;
         return new RippleDrawable(ColorStateList.valueOf(rippleColor), content, mask);
     }
 
@@ -368,28 +360,24 @@ public final class GlassUi {
         int thumbD = dp(ctx, 22);
         int inset = dp(ctx, 3);
 
-        GradientDrawable trackOn = new GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{withAlpha(pal.accent, dark ? 0xE0 : 0xFF), withAlpha(pal.accentDeep, dark ? 0xCC : 0xFF)}
-        );
+        GradientDrawable trackOn = new GradientDrawable();
+        trackOn.setColor(pal.accent);
         trackOn.setCornerRadius(trackH / 2f);
-        trackOn.setStroke(Math.max(1, dp(ctx, 1)), withAlpha(pal.accentBright, 0x80));
+        trackOn.setStroke(Math.max(1, dp(ctx, 1)), withAlpha(pal.accentBright, 0x44));
         trackOn.setSize(trackW, trackH);
 
         GradientDrawable trackOff = new GradientDrawable();
-        trackOff.setColor(dark ? 0x59334155 : 0x5994A3B8);
+        trackOff.setColor(dark ? 0xFF282F3E : 0xFFCBD5E1);
         trackOff.setCornerRadius(trackH / 2f);
-        trackOff.setStroke(Math.max(1, dp(ctx, 1)), dark ? 0x33FFFFFF : 0x66FFFFFF);
+        trackOff.setStroke(Math.max(1, dp(ctx, 1)), dark ? 0x1AFFFFFF : 0x220F172A);
         trackOff.setSize(trackW, trackH);
 
         StateListDrawable track = new StateListDrawable();
         track.addState(new int[]{android.R.attr.state_checked}, trackOn);
         track.addState(new int[]{}, trackOff);
 
-        GradientDrawable thumbShape = new GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{0xFFFFFFFF, 0xFFF1F5F9}
-        );
+        GradientDrawable thumbShape = new GradientDrawable();
+        thumbShape.setColor(0xFFFFFFFF);
         thumbShape.setShape(GradientDrawable.OVAL);
         thumbShape.setSize(thumbD, thumbD);
         LayerDrawable thumb = new LayerDrawable(new Drawable[]{thumbShape});
@@ -409,11 +397,11 @@ public final class GlassUi {
         v.setOnTouchListener((view, event) -> {
             switch (event.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
-                    view.animate().scaleX(0.96f).scaleY(0.96f).setDuration(90).start();
+                    view.animate().scaleX(0.96f).scaleY(0.96f).setDuration(85).start();
                     break;
                 case MotionEvent.ACTION_UP:
                 case MotionEvent.ACTION_CANCEL:
-                    view.animate().scaleX(1f).scaleY(1f).setDuration(220)
+                    view.animate().scaleX(1f).scaleY(1f).setDuration(200)
                             .setInterpolator(SPRING).start();
                     break;
             }

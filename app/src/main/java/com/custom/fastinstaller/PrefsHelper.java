@@ -36,6 +36,10 @@ public final class PrefsHelper {
     public static final String KEY_EXCLUDED_PACKAGES = "excluded_packages";
     public static final String KEY_EXCLUDED_CSV = "excluded_csv";
 
+    // Local UI appearance keys (not synced to RemotePreferences)
+    public static final String KEY_THEME_MODE = "ui_theme_mode";
+    public static final String KEY_ACCENT_STYLE = "ui_accent_style";
+
     private static final String TAG = "FastInstallerPrefs";
     private static volatile XposedService xposedService;
     private static volatile boolean listenerRegistered = false;
@@ -335,5 +339,27 @@ public final class PrefsHelper {
     public static void clearInstallHistory(Context context) {
         if (context == null) return;
         prefs(context).edit().remove("install_history_json").apply();
+    }
+
+    public static String getThemeMode(Context context) {
+        String v = prefs(context).getString(KEY_THEME_MODE, "obsidian");
+        if ("oled".equals(v) || "light".equals(v)) return v;
+        return "obsidian";
+    }
+
+    public static void setThemeMode(Context context, String mode) {
+        String clean = ("oled".equals(mode) || "light".equals(mode)) ? mode : "obsidian";
+        prefs(context).edit().putString(KEY_THEME_MODE, clean).apply();
+    }
+
+    public static String getAccentStyle(Context context) {
+        String v = prefs(context).getString(KEY_ACCENT_STYLE, "ice");
+        if ("indigo".equals(v) || "emerald".equals(v) || "dynamic".equals(v)) return v;
+        return "ice";
+    }
+
+    public static void setAccentStyle(Context context, String style) {
+        String clean = ("indigo".equals(style) || "emerald".equals(style) || "dynamic".equals(style)) ? style : "ice";
+        prefs(context).edit().putString(KEY_ACCENT_STYLE, clean).apply();
     }
 }

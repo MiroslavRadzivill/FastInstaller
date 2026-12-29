@@ -261,4 +261,64 @@
     <string name="toast_url_copied">URL copied</string>
     <string name="btn_grant_storage">Grant all-files access</string>
     <string name="recent_storage_hint">Grant access to see all recent APKs in Download &amp; delete them after install.</string>
+
+    <!-- v3.0.0 UI -->
+    <string name="pref_appearance_title">Appearance</string>
+    <string name="theme_obsidian">Obsidian</string>
+    <string name="theme_oled">OLED</string>
+    <string name="theme_light">Light</string>
+    <string name="accent_label">Accent</string>
+    <string name="accent_ice">Ice</string>
+    <string name="accent_indigo">Indigo</string>
+    <string name="accent_emerald">Emerald</string>
+    <string name="accent_dynamic">Dynamic</string>
+
+    <string name="status_lsp_root">LSPosed • Root</string>
+    <string name="status_shizuku">Shizuku</string>
+    <string name="status_offline">Offline</string>
+    <string name="diag_title">Diagnostics</string>
+    <string name="diag_lsposed">LSPosed API 102</string>
+    <string name="diag_backend">Install backend</string>
+    <string name="diag_storage">All-files access</string>
+    <string name="diag_instant">Instant Commit</string>
+    <string name="diag_spoof">Source spoof</string>
+    <string name="diag_version">App version</string>
+    <string name="diag_connected">Connected</string>
+    <string name="diag_not_connected">Not connected</string>
+    <string name="diag_granted">Granted</string>
+    <string name="diag_denied">Not granted</string>
+    <string name="diag_enabled">Enabled</string>
+    <string name="diag_disabled">Disabled</string>
+
+    <string name="filter_all">All (%1$d)</string>
+    <string name="filter_ok">OK (%1$d)</string>
+    <string name="filter_err">Errors (%1$d)</string>
+    <string name="wifi_pin_timer_fmt">PIN: %1$s  •  %2$s</string>
+    <string name="wifi_countdown_fmt">Auto-stops in %1$s</string>
+
+    <string name="verdict_safe">Safe update • signature intact, no risk combos</string>
+    <string name="verdict_caution">Check details: %1$s</string>
+    <string name="verdict_risk">Risk detected: %1$s</string>
+    <string name="verdict_reason_unsigned">unsigned</string>
+    <string name="verdict_reason_sig">signature differs</string>
+    <string name="verdict_reason_downgrade">downgrade</string>
+    <string name="verdict_reason_elf">4 KB ELF</string>
+    <string name="verdict_reason_perms">new sensitive perms</string>
+    <string name="step_prepare">Prepare</string>
+    <string name="step_install">Install</string>
+    <string name="step_dexopt">dex2oat</string>
+    <string name="inst_done_in_sec">Installed in %1$s s</string>
+    <string name="inst_source_chip">Source: %1$s</string>
+    <string name="chip_sig_desc">APK Signature Block schemes: %1$s</string>
+    <string name="chip_unsigned_desc">No valid APK signature detected</string>
+    <string name="chip_frosting_desc">Google Play Frosting metadata is present in APK Signing Block</string>
+    <string name="chip_stamp_desc">Play Source Stamp v2 verified in Signing Block</string>
+    <string name="chip_rotation_desc">APK uses v3/v3.1 key rotation lineage</string>
+    <string name="chip_elf_ok_desc">All %1$d native .so libraries are 16 KB page-aligned</string>
+    <string name="chip_elf_warn_desc">%1$d of %2$d native libraries are not 16 KB aligned</string>
+    <string name="chip_diet_desc">Split Diet skips unused ABIs/locales, saving %1$d%% (~%2$s)</string>
+    <string name="chip_risk_none">No dangerous permission combinations found</string>
+    <string name="chip_risk_none_short">Risks: 0</string>
+    <string name="chip_risk_short">⚠ %1$d risk</string>
+    <string name="chip_risk_desc">Detected combinations: %1$s</string>
 </resources>

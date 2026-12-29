@@ -69,10 +69,14 @@ public class MainActivity extends Activity {
     private static final int REQ_SHIZUKU = 1002;
     private static final String PLAY_STORE_PKG = "com.android.vending";
 
+    private static final String STATE_TAB = "active_tab_index";
+
     private boolean isDark;
     private int textPrimary;
     private int textSecondary;
     private int accentColor;
+    private int accentTextColor;
+    private int activeTabIndex = 0;
 
     private TextView lspBadge;
     private TextView shizukuStatusView;
@@ -98,6 +102,7 @@ public class MainActivity extends Activity {
     private String excludeQuery = "";
     private int excludeFilterMode = 0; // 0=All, 1=User, 2=System, 3=Excluded
     private WifiReceiverServer wifiServer;
+    private Runnable wifiCountdownRunnable;
 
     private final Shizuku.OnBinderReceivedListener shizukuBinderListener = () -> mainHandler.post(this::refreshShizukuStatus);
     private final Shizuku.OnBinderDeadListener shizukuDeadListener = () -> mainHandler.post(this::refreshShizukuStatus);
@@ -122,10 +127,14 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         requestWindowFeature(Window.FEATURE_NO_TITLE);
+        if (savedInstanceState != null) {
+            activeTabIndex = Math.max(0, Math.min(2, savedInstanceState.getInt(STATE_TAB, 0)));
+        }
         isDark = GlassUi.isDark(this);
         textPrimary = GlassUi.textPrimary(isDark);
         textSecondary = GlassUi.textSecondary(isDark);
         accentColor = GlassUi.accent(this);
+        accentTextColor = GlassUi.accentContrast(this);
 
         GlassUi.applyEdgeToEdge(this);
 
@@ -145,6 +154,12 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putInt(STATE_TAB, activeTabIndex);
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
         refreshLspBadge();
@@ -156,6 +171,10 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        if (wifiCountdownRunnable != null) {
+            mainHandler.removeCallbacks(wifiCountdownRunnable);
+            wifiCountdownRunnable = null;
+        }
         try {
             Shizuku.removeBinderReceivedListener(shizukuBinderListener);
             Shizuku.removeBinderDeadListener(shizukuDeadListener);
@@ -201,7 +220,9 @@ public class MainActivity extends Activity {
         lspBadge = new TextView(this);
         lspBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
         lspBadge.setTypeface(Typeface.DEFAULT_BOLD);
-        lspBadge.setPadding(dp(10), dp(5), dp(10), dp(5));
+        lspBadge.setPadding(dp(11), dp(6), dp(11), dp(6));
+        lspBadge.setOnClickListener(v -> showDiagnosticsSheet());
+        GlassUi.attachSquish(lspBadge);
         header.addView(lspBadge);
         mainCol.addView(header);
         refreshLspBadge();
@@ -282,16 +303,17 @@ public class MainActivity extends Activity {
         rootFrame.addView(floatingNavWrap, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        selectTab(0);
+        selectTab(activeTabIndex);
         setContentView(rootFrame);
         GlassUi.applySystemBarsAppearance(this, isDark);
     }
 
     private void selectTab(int index) {
+        activeTabIndex = index;
         for (int i = 0; i < 3; i++) {
             boolean sel = (i == index);
             tabContainers[i].setVisibility(sel ? View.VISIBLE : View.GONE);
-            int color = sel ? Color.WHITE : textSecondary;
+            int color = sel ? accentTextColor : textSecondary;
             tabButtons[i].setTextColor(color);
             if (tabIcons[i] != null) tabIcons[i].setColorFilter(color);
             if (tabWraps[i] != null) {
@@ -303,13 +325,32 @@ public class MainActivity extends Activity {
 
     private void refreshLspBadge() {
         if (lspBadge == null) return;
-        boolean connected = PrefsHelper.isLspConnected();
-        lspBadge.setText(connected ? R.string.lsp_active : R.string.lsp_inactive);
-        lspBadge.setContentDescription(getString(connected ? R.string.lsp_active : R.string.lsp_inactive));
-        lspBadge.setTextColor(connected ? GlassUi.success(isDark) : GlassUi.danger(isDark));
-        int bg = connected ? (isDark ? 0x2634D399 : 0x20059669) : (isDark ? 0x26F87171 : 0x20DC2626);
-        int stroke = connected ? (isDark ? 0x5534D399 : 0x44059669) : (isDark ? 0x55F87171 : 0x44DC2626);
-        lspBadge.setBackground(GlassUi.makeBadgePill(this, bg, stroke, 14));
+        boolean lsp = PrefsHelper.isLspConnected();
+        boolean shizukuOk = false;
+        if (!lsp) {
+            try {
+                shizukuOk = Shizuku.pingBinder()
+                        && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED;
+            } catch (Throwable ignored) {}
+        }
+        String label;
+        int col;
+        if (lsp) {
+            label = getString(R.string.status_lsp_root);
+            col = GlassUi.success(isDark);
+        } else if (shizukuOk) {
+            label = getString(R.string.status_shizuku);
+            col = accentColor;
+        } else {
+            label = getString(R.string.status_offline);
+            col = textSecondary;
+        }
+        lspBadge.setText("● " + label);
+        lspBadge.setContentDescription(label + ". " + getString(R.string.diag_title));
+        lspBadge.setTextColor(col);
+        int bg = GlassUi.withAlpha(col, isDark ? 0x22 : 0x16);
+        int stroke = GlassUi.withAlpha(col, isDark ? 0x4E : 0x34);
+        lspBadge.setBackground(GlassUi.makeBadgePill(this, bg, stroke, 16));
     }
 
     // ==================== TAB 1: INSTALLER ====================
@@ -330,7 +371,7 @@ public class MainActivity extends Activity {
         pickBtn.setAllCaps(false);
         pickBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         pickBtn.setTypeface(Typeface.DEFAULT_BOLD);
-        pickBtn.setTextColor(Color.WHITE);
+        pickBtn.setTextColor(accentTextColor);
         pickBtn.setBackground(GlassUi.makeTintedGlassPill(this, 22));
         pickBtn.setStateListAnimator(null);
         GlassUi.attachSquish(pickBtn);
@@ -410,7 +451,7 @@ public class MainActivity extends Activity {
         recentInstallBatchBtn.setAllCaps(false);
         recentInstallBatchBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         recentInstallBatchBtn.setTypeface(Typeface.DEFAULT_BOLD);
-        recentInstallBatchBtn.setTextColor(Color.WHITE);
+        recentInstallBatchBtn.setTextColor(accentTextColor);
         recentInstallBatchBtn.setBackground(GlassUi.makeTintedGlassPill(this, 18));
         recentInstallBatchBtn.setStateListAnimator(null);
         recentInstallBatchBtn.setVisibility(View.GONE);
@@ -524,7 +565,97 @@ public class MainActivity extends Activity {
         col.setPadding(0, 0, 0, dp(96));
 
         SharedPreferences prefs = PrefsHelper.prefs(this);
-        int warnColor = isDark ? Color.parseColor("#FBBF24") : Color.parseColor("#B45309");
+        int warnColor = GlassUi.warning(isDark);
+
+        // Card 0: Appearance (Theme + Accent)
+        LinearLayout appearCard = makeGlassSection();
+        addSectionTitle(appearCard, getString(R.string.pref_appearance_title));
+
+        LinearLayout themeSeg = new LinearLayout(this);
+        themeSeg.setOrientation(LinearLayout.HORIZONTAL);
+        themeSeg.setBackground(GlassUi.makeSubSurface(this, 16));
+        themeSeg.setPadding(dp(3), dp(3), dp(3), dp(3));
+        String curTheme = PrefsHelper.getThemeMode(this);
+        String[] themeKeys = {"obsidian", "oled", "light"};
+        int[] themeLabels = {R.string.theme_obsidian, R.string.theme_oled, R.string.theme_light};
+        for (int i = 0; i < 3; i++) {
+            final String tk = themeKeys[i];
+            boolean sel = tk.equals(curTheme);
+            TextView seg = new TextView(this);
+            seg.setText(themeLabels[i]);
+            seg.setGravity(Gravity.CENTER);
+            seg.setSingleLine(true);
+            seg.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+            seg.setTypeface(sel ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+            seg.setTextColor(sel ? accentTextColor : textSecondary);
+            seg.setPadding(dp(6), dp(8), dp(6), dp(8));
+            if (sel) {
+                seg.setBackground(GlassUi.makeTintedGlassPill(this, 13));
+            }
+            seg.setContentDescription(getString(themeLabels[i]));
+            GlassUi.attachSquish(seg);
+            seg.setOnClickListener(v -> {
+                if (!tk.equals(PrefsHelper.getThemeMode(this))) {
+                    PrefsHelper.setThemeMode(this, tk);
+                    recreate();
+                }
+            });
+            themeSeg.addView(seg, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        }
+        appearCard.addView(themeSeg);
+
+        LinearLayout accentRow = new LinearLayout(this);
+        accentRow.setOrientation(LinearLayout.HORIZONTAL);
+        accentRow.setGravity(Gravity.CENTER_VERTICAL);
+        accentRow.setPadding(0, dp(12), 0, dp(2));
+
+        TextView accLbl = new TextView(this);
+        accLbl.setText(R.string.accent_label);
+        accLbl.setTextColor(textSecondary);
+        accLbl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        accentRow.addView(accLbl, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        String curAccent = PrefsHelper.getAccentStyle(this);
+        String[] accKeys = {"ice", "indigo", "emerald", "dynamic"};
+        int[] accLabels = {R.string.accent_ice, R.string.accent_indigo, R.string.accent_emerald, R.string.accent_dynamic};
+        int dynPreview = isDark ? 0xFFF59E0B : 0xFFD97706;
+        if (Build.VERSION.SDK_INT >= 31) {
+            try {
+                dynPreview = getColor(isDark ? android.R.color.system_accent1_400 : android.R.color.system_accent1_600);
+            } catch (Throwable ignored) {}
+        }
+        int[] accColors = {
+                isDark ? 0xFF5EC8FF : 0xFF0284C7,
+                isDark ? 0xFF818CF8 : 0xFF4F46E5,
+                isDark ? 0xFF34D399 : 0xFF059669,
+                dynPreview
+        };
+        for (int i = 0; i < accKeys.length; i++) {
+            final String ak = accKeys[i];
+            boolean sel = ak.equals(curAccent);
+            FrameLayout ring = new FrameLayout(this);
+            ring.setContentDescription(getString(accLabels[i]));
+            ring.setPadding(dp(3), dp(3), dp(3), dp(3));
+            if (sel) {
+                ring.setBackground(GlassUi.makeBadgePill(this, Color.TRANSPARENT, accColors[i], 18));
+            }
+            View dot = new View(this);
+            dot.setBackground(GlassUi.makeBadgePill(this, accColors[i],
+                    isDark ? 0x33FFFFFF : 0x220F172A, 14));
+            ring.addView(dot, new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER));
+            GlassUi.attachSquish(ring);
+            ring.setOnClickListener(v -> {
+                if (!ak.equals(PrefsHelper.getAccentStyle(this))) {
+                    PrefsHelper.setAccentStyle(this, ak);
+                    recreate();
+                }
+            });
+            LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(dp(30), dp(30));
+            rLp.leftMargin = dp(8);
+            accentRow.addView(ring, rLp);
+        }
+        appearCard.addView(accentRow);
+        col.addView(appearCard);
 
         // Card 1: Common Options (Google Play spoof lives solely on the Source tab)
         LinearLayout basicCard = makeGlassSection();
@@ -759,7 +890,7 @@ public class MainActivity extends Activity {
         applyBtn.setAllCaps(false);
         applyBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         applyBtn.setTypeface(Typeface.DEFAULT_BOLD);
-        applyBtn.setTextColor(Color.WHITE);
+        applyBtn.setTextColor(accentTextColor);
         applyBtn.setBackground(GlassUi.makeTintedGlassPill(this, 12));
         applyBtn.setStateListAnimator(null);
         applyBtn.setPadding(dp(14), 0, dp(14), 0);
@@ -1146,22 +1277,33 @@ public class MainActivity extends Activity {
     private Dialog createGlassDialog(String title, View bodyView, String cancelLabel, Runnable onCancel) {
         Dialog dlg = new Dialog(this);
         dlg.requestWindowFeature(Window.FEATURE_NO_TITLE);
-        if (dlg.getWindow() != null) {
-            dlg.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            dlg.getWindow().addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
-            dlg.getWindow().setDimAmount(0.45f);
+        Window win = dlg.getWindow();
+        if (win != null) {
+            win.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            win.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+            win.setDimAmount(isDark ? 0.56f : 0.36f);
+            win.setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
             if (Build.VERSION.SDK_INT >= 31) {
-                dlg.getWindow().addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND);
-                WindowManager.LayoutParams lp = dlg.getWindow().getAttributes();
-                lp.setBlurBehindRadius(48);
-                dlg.getWindow().setAttributes(lp);
+                win.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND);
+                WindowManager.LayoutParams lp = win.getAttributes();
+                lp.setBlurBehindRadius(36);
+                win.setAttributes(lp);
             }
         }
 
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(GlassUi.makeLiquidGlass(this, 26, true, false));
-        card.setPadding(dp(20), dp(20), dp(20), dp(18));
+        card.setBackground(GlassUi.makeSheetSurface(this, 28));
+        card.setPadding(dp(20), dp(12), dp(20), dp(24));
+
+        // Bottom-sheet drag handle pill
+        View handle = new View(this);
+        handle.setBackground(GlassUi.makeBadgePill(
+                this, isDark ? 0x38FFFFFF : 0x260F172A, Color.TRANSPARENT, 3));
+        LinearLayout.LayoutParams hLp = new LinearLayout.LayoutParams(dp(40), dp(4));
+        hLp.gravity = Gravity.CENTER_HORIZONTAL;
+        hLp.bottomMargin = dp(12);
+        card.addView(handle, hLp);
 
         TextView titleView = new TextView(this);
         titleView.setText(title);
@@ -1188,17 +1330,129 @@ public class MainActivity extends Activity {
             dlg.dismiss();
         });
         LinearLayout.LayoutParams btnLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(42));
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(44));
         btnLp.topMargin = dp(14);
         card.addView(closeBtn, btnLp);
 
         dlg.setContentView(card);
-        if (dlg.getWindow() != null) {
-            dlg.getWindow().setLayout(
-                    (int) (getResources().getDisplayMetrics().widthPixels * 0.90f),
-                    ViewGroup.LayoutParams.WRAP_CONTENT);
+        if (win != null) {
+            android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+            boolean landscape = dm.widthPixels > dm.heightPixels;
+            int w = landscape ? Math.min(dm.widthPixels - dp(32), dp(540)) : ViewGroup.LayoutParams.MATCH_PARENT;
+            win.setLayout(w, ViewGroup.LayoutParams.WRAP_CONTENT);
+            card.setTranslationY(dp(90));
+            card.setAlpha(0f);
+            dlg.setOnShowListener(d -> card.animate()
+                    .translationY(0f)
+                    .alpha(1f)
+                    .setDuration(210)
+                    .setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f))
+                    .start());
         }
         return dlg;
+    }
+
+    private void showDiagnosticsSheet() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setBackground(GlassUi.makeSubSurface(this, 16));
+        box.setPadding(dp(14), dp(8), dp(14), dp(8));
+
+        boolean lspOk = PrefsHelper.isLspConnected();
+        addDiagRow(box, getString(R.string.diag_lsposed),
+                getString(lspOk ? R.string.diag_connected : R.string.diag_not_connected),
+                lspOk ? GlassUi.success(isDark) : GlassUi.warning(isDark));
+        box.addView(makeSeparator());
+
+        String backend = PrefsHelper.getInstallBackend(this);
+        addDiagRow(box, getString(R.string.diag_backend), formatBackendLabel(backend), textPrimary);
+        box.addView(makeSeparator());
+
+        boolean storageOk = Build.VERSION.SDK_INT < 30 || Environment.isExternalStorageManager();
+        addDiagRow(box, getString(R.string.diag_storage),
+                getString(storageOk ? R.string.diag_granted : R.string.diag_denied),
+                storageOk ? GlassUi.success(isDark) : GlassUi.warning(isDark));
+        box.addView(makeSeparator());
+
+        boolean instantOk = PrefsHelper.isInstantCommit(this);
+        addDiagRow(box, getString(R.string.diag_instant),
+                getString(instantOk ? R.string.diag_enabled : R.string.diag_disabled),
+                instantOk ? accentColor : textSecondary);
+        box.addView(makeSeparator());
+
+        String spoofPkg = PrefsHelper.getSpoofPackage(this);
+        addDiagRow(box, getString(R.string.diag_spoof),
+                PrefsHelper.isSpoofEnabled(this) ? spoofPkg : getString(R.string.diag_disabled),
+                textPrimary);
+        box.addView(makeSeparator());
+
+        String verLabel = "—";
+        try {
+            android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+            long code = Build.VERSION.SDK_INT >= 28 ? pi.getLongVersionCode() : pi.versionCode;
+            verLabel = "v" + pi.versionName + " (" + code + ")";
+        } catch (Throwable ignored) {}
+        addDiagRow(box, getString(R.string.diag_version), verLabel, textSecondary);
+
+        LinearLayout outer = new LinearLayout(this);
+        outer.setOrientation(LinearLayout.VERTICAL);
+        outer.addView(box);
+
+        Dialog[] holder = new Dialog[1];
+        if (Build.VERSION.SDK_INT >= 30 && !storageOk) {
+            Button grantBtn = new Button(this);
+            grantBtn.setText(R.string.btn_grant_storage);
+            grantBtn.setAllCaps(false);
+            grantBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            grantBtn.setTypeface(Typeface.DEFAULT_BOLD);
+            grantBtn.setTextColor(accentTextColor);
+            grantBtn.setBackground(GlassUi.makeTintedGlassPill(this, 18));
+            grantBtn.setStateListAnimator(null);
+            GlassUi.attachSquish(grantBtn);
+            grantBtn.setOnClickListener(v -> {
+                if (holder[0] != null) holder[0].dismiss();
+                try {
+                    startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                            Uri.parse("package:" + getPackageName())));
+                } catch (Throwable ignored) {
+                    try {
+                        startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
+                    } catch (Throwable ignored2) {}
+                }
+            });
+            LinearLayout.LayoutParams gLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(42));
+            gLp.topMargin = dp(10);
+            outer.addView(grantBtn, gLp);
+        }
+
+        holder[0] = createGlassDialog(getString(R.string.diag_title), outer, getString(R.string.btn_close), null);
+        holder[0].show();
+    }
+
+    private void addDiagRow(LinearLayout parent, String label, String value, int valueColor) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, dp(8), 0, dp(8));
+
+        TextView k = new TextView(this);
+        k.setText(label);
+        k.setTextColor(textSecondary);
+        k.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        row.addView(k, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView v = new TextView(this);
+        v.setText(value);
+        v.setTextColor(valueColor);
+        v.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        v.setTypeface(Typeface.DEFAULT_BOLD);
+        v.setSingleLine(true);
+        v.setEllipsize(TextUtils.TruncateAt.MIDDLE);
+        v.setPadding(dp(10), 0, 0, 0);
+        GlassUi.applyTnum(v);
+        row.addView(v, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        parent.addView(row);
     }
 
     private void showUserProfileDialog(TextView userSub) {
@@ -1354,7 +1608,7 @@ public class MainActivity extends Activity {
             grantBtn.setAllCaps(false);
             grantBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
             grantBtn.setTypeface(Typeface.DEFAULT_BOLD);
-            grantBtn.setTextColor(Color.WHITE);
+            grantBtn.setTextColor(accentTextColor);
             grantBtn.setBackground(GlassUi.makeTintedGlassPill(this, 14));
             grantBtn.setStateListAnimator(null);
             grantBtn.setOnClickListener(v -> {
@@ -1512,8 +1766,22 @@ public class MainActivity extends Activity {
             return;
         }
 
+        int okCount = 0;
+        int errCount = 0;
+        for (int i = 0; i < hist.length(); i++) {
+            JSONObject obj = hist.optJSONObject(i);
+            if (obj == null) continue;
+            if (obj.optBoolean("ok", false)) okCount++; else errCount++;
+        }
+
         LinearLayout outer = new LinearLayout(this);
         outer.setOrientation(LinearLayout.VERTICAL);
+
+        LinearLayout filterRow = new LinearLayout(this);
+        filterRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams frLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        frLp.bottomMargin = dp(10);
 
         ScrollView sv = new ScrollView(this);
         LinearLayout list = new LinearLayout(this);
@@ -1524,86 +1792,141 @@ public class MainActivity extends Activity {
         SimpleDateFormat sdf = new SimpleDateFormat("dd.MM HH:mm", Locale.getDefault());
         PackageManager pm = getPackageManager();
         Dialog[] holder = new Dialog[1];
+        TextView[] filterPills = new TextView[3];
+        String[] filterLabels = {
+                getString(R.string.filter_all, okCount + errCount),
+                getString(R.string.filter_ok, okCount),
+                getString(R.string.filter_err, errCount)
+        };
+        final int[] activeFilter = {0};
 
-        for (int i = 0; i < hist.length(); i++) {
-            JSONObject obj = hist.optJSONObject(i);
-            if (obj == null) continue;
-            if (i > 0) list.addView(makeSeparator());
-
-            String pkg = obj.optString("pkg", "");
-            String label = obj.optString("label", "");
-            String ver = obj.optString("ver", "");
-            String backend = obj.optString("backend", "");
-            boolean ok = obj.optBoolean("ok", false);
-            long ts = obj.optLong("ts", 0L);
-
-            LinearLayout row = new LinearLayout(this);
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(0, dp(8), 0, dp(8));
-
-            TextView badge = new TextView(this);
-            badge.setText(ok ? "✓" : "✕");
-            badge.setTextColor(ok ? GlassUi.success(isDark) : GlassUi.danger(isDark));
-            badge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-            badge.setTypeface(Typeface.DEFAULT_BOLD);
-            badge.setPadding(0, 0, dp(8), 0);
-            badge.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            row.addView(badge);
-
-            LinearLayout info = new LinearLayout(this);
-            info.setOrientation(LinearLayout.VERTICAL);
-            TextView titleTv = new TextView(this);
-            titleTv.setText(label.isEmpty() ? pkg : label);
-            titleTv.setTextColor(textPrimary);
-            titleTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-            titleTv.setTypeface(Typeface.DEFAULT_BOLD);
-            titleTv.setSingleLine(true);
-            titleTv.setEllipsize(TextUtils.TruncateAt.END);
-            info.addView(titleTv);
-
-            StringBuilder meta = new StringBuilder();
-            if (!ver.isEmpty()) meta.append("v").append(ver);
-            if (!backend.isEmpty()) {
-                if (meta.length() > 0) meta.append(" • ");
-                meta.append(backend);
+        Runnable render = () -> {
+            for (int f = 0; f < 3; f++) {
+                boolean sel = (f == activeFilter[0]);
+                filterPills[f].setTextColor(sel ? accentTextColor : textSecondary);
+                filterPills[f].setTypeface(sel ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+                filterPills[f].setBackground(sel
+                        ? GlassUi.makeTintedGlassPill(this, 14)
+                        : GlassUi.makeClearGlassPill(this, 14));
             }
-            if (ts > 0) {
-                if (meta.length() > 0) meta.append(" • ");
-                meta.append(sdf.format(new Date(ts)));
-            }
-            TextView metaTv = new TextView(this);
-            metaTv.setText(meta.toString());
-            metaTv.setTextColor(textSecondary);
-            metaTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
-            info.addView(metaTv);
+            list.removeAllViews();
+            int shown = 0;
+            for (int i = 0; i < hist.length(); i++) {
+                JSONObject obj = hist.optJSONObject(i);
+                if (obj == null) continue;
+                boolean ok = obj.optBoolean("ok", false);
+                if (activeFilter[0] == 1 && !ok) continue;
+                if (activeFilter[0] == 2 && ok) continue;
+                if (shown > 0) list.addView(makeSeparator());
+                shown++;
 
-            row.addView(info, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                String pkg = obj.optString("pkg", "");
+                String label = obj.optString("label", "");
+                String ver = obj.optString("ver", "");
+                String backend = obj.optString("backend", "");
+                long ts = obj.optLong("ts", 0L);
 
-            Intent launch = (!pkg.isEmpty() && ok) ? pm.getLaunchIntentForPackage(pkg) : null;
-            if (launch != null) {
-                Button openBtn = new Button(this);
-                openBtn.setText(R.string.btn_open);
-                openBtn.setContentDescription(getString(R.string.btn_open) + " " + titleTv.getText());
-                openBtn.setAllCaps(false);
-                openBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
-                openBtn.setTypeface(Typeface.DEFAULT_BOLD);
-                openBtn.setTextColor(Color.WHITE);
-                openBtn.setBackground(GlassUi.makeTintedGlassPill(this, 14));
-                openBtn.setStateListAnimator(null);
-                openBtn.setPadding(dp(10), 0, dp(10), 0);
-                openBtn.setOnClickListener(v -> {
-                    if (holder[0] != null) holder[0].dismiss();
-                    startActivity(launch);
-                });
-                row.addView(openBtn, new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.WRAP_CONTENT, dp(30)));
+                LinearLayout row = new LinearLayout(this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                row.setPadding(0, dp(8), 0, dp(8));
+
+                TextView badge = new TextView(this);
+                badge.setText(ok ? "✓" : "✕");
+                badge.setTextColor(ok ? GlassUi.success(isDark) : GlassUi.danger(isDark));
+                badge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+                badge.setTypeface(Typeface.DEFAULT_BOLD);
+                badge.setPadding(0, 0, dp(8), 0);
+                badge.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                row.addView(badge);
+
+                LinearLayout info = new LinearLayout(this);
+                info.setOrientation(LinearLayout.VERTICAL);
+                TextView titleTv = new TextView(this);
+                titleTv.setText(label.isEmpty() ? pkg : label);
+                titleTv.setTextColor(textPrimary);
+                titleTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+                titleTv.setTypeface(Typeface.DEFAULT_BOLD);
+                titleTv.setSingleLine(true);
+                titleTv.setEllipsize(TextUtils.TruncateAt.END);
+                info.addView(titleTv);
+
+                StringBuilder meta = new StringBuilder();
+                if (!ver.isEmpty()) meta.append("v").append(ver);
+                if (!backend.isEmpty()) {
+                    if (meta.length() > 0) meta.append(" • ");
+                    meta.append(backend);
+                }
+                if (ts > 0) {
+                    if (meta.length() > 0) meta.append(" • ");
+                    meta.append(sdf.format(new Date(ts)));
+                }
+                TextView metaTv = new TextView(this);
+                metaTv.setText(meta.toString());
+                metaTv.setTextColor(textSecondary);
+                metaTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+                GlassUi.applyTnum(metaTv);
+                info.addView(metaTv);
+
+                row.addView(info, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+                Intent launch = (!pkg.isEmpty() && ok) ? pm.getLaunchIntentForPackage(pkg) : null;
+                if (launch != null) {
+                    Button openBtn = new Button(this);
+                    openBtn.setText(R.string.btn_open);
+                    openBtn.setContentDescription(getString(R.string.btn_open) + " " + titleTv.getText());
+                    openBtn.setAllCaps(false);
+                    openBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+                    openBtn.setTypeface(Typeface.DEFAULT_BOLD);
+                    openBtn.setTextColor(accentTextColor);
+                    openBtn.setBackground(GlassUi.makeTintedGlassPill(this, 14));
+                    openBtn.setStateListAnimator(null);
+                    openBtn.setPadding(dp(10), 0, dp(10), 0);
+                    openBtn.setOnClickListener(v -> {
+                        if (holder[0] != null) holder[0].dismiss();
+                        startActivity(launch);
+                    });
+                    row.addView(openBtn, new LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.WRAP_CONTENT, dp(30)));
+                }
+                list.addView(row);
             }
-            list.addView(row);
+            if (shown == 0) {
+                TextView emptyTv = new TextView(this);
+                emptyTv.setText(R.string.history_empty);
+                emptyTv.setTextColor(textSecondary);
+                emptyTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+                emptyTv.setGravity(Gravity.CENTER);
+                emptyTv.setPadding(dp(12), dp(22), dp(12), dp(22));
+                list.addView(emptyTv);
+            }
+        };
+
+        for (int f = 0; f < 3; f++) {
+            final int mode = f;
+            TextView pill = new TextView(this);
+            pill.setText(filterLabels[f]);
+            pill.setContentDescription(filterLabels[f]);
+            pill.setGravity(Gravity.CENTER);
+            pill.setSingleLine(true);
+            pill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+            pill.setPadding(dp(10), dp(7), dp(10), dp(7));
+            GlassUi.applyTnum(pill);
+            GlassUi.attachSquish(pill);
+            pill.setOnClickListener(v -> {
+                activeFilter[0] = mode;
+                render.run();
+            });
+            filterPills[f] = pill;
+            LinearLayout.LayoutParams pLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            if (f > 0) pLp.leftMargin = dp(6);
+            filterRow.addView(pill, pLp);
         }
+        outer.addView(filterRow, frLp);
+        render.run();
 
         sv.addView(list);
-        int maxH = (int) (getResources().getDisplayMetrics().heightPixels * 0.50f);
+        int maxH = (int) (getResources().getDisplayMetrics().heightPixels * 0.45f);
         outer.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, maxH));
 
         Button clearBtn = new Button(this);
@@ -1621,7 +1944,7 @@ public class MainActivity extends Activity {
             Toast.makeText(this, R.string.history_empty, Toast.LENGTH_SHORT).show();
         });
         LinearLayout.LayoutParams clrLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(36));
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(38));
         clrLp.topMargin = dp(8);
         outer.addView(clearBtn, clrLp);
 
@@ -1664,11 +1987,12 @@ public class MainActivity extends Activity {
 
         TextView pinView = new TextView(this);
         pinView.setTextColor(textPrimary);
-        pinView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        pinView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
         pinView.setTypeface(Typeface.DEFAULT_BOLD);
         pinView.setGravity(Gravity.CENTER);
         pinView.setVisibility(View.GONE);
         pinView.setPadding(0, 0, 0, dp(6));
+        GlassUi.applyTnum(pinView);
         box.addView(pinView);
 
         TextView statusView = new TextView(this);
@@ -1703,13 +2027,26 @@ public class MainActivity extends Activity {
         cpLp.topMargin = dp(10);
         box.addView(copyBtn, cpLp);
 
+        if (wifiCountdownRunnable != null) {
+            mainHandler.removeCallbacks(wifiCountdownRunnable);
+            wifiCountdownRunnable = null;
+        }
+        Runnable stopTimer = () -> {
+            if (wifiCountdownRunnable != null) {
+                mainHandler.removeCallbacks(wifiCountdownRunnable);
+                wifiCountdownRunnable = null;
+            }
+        };
+
         Dialog dlg = createGlassDialog(getString(R.string.wifi_dialog_title), box, getString(R.string.btn_stop), () -> {
+            stopTimer.run();
             if (wifiServer != null) {
                 wifiServer.stop();
                 wifiServer = null;
             }
         });
         dlg.setOnDismissListener(d -> {
+            stopTimer.run();
             if (wifiServer != null) {
                 wifiServer.stop();
                 wifiServer = null;
@@ -1726,6 +2063,7 @@ public class MainActivity extends Activity {
             @Override
             public void onFileReceived(File file) {
                 mainHandler.post(() -> {
+                    stopTimer.run();
                     if (dlg.isShowing()) dlg.dismiss();
                     Intent install = new Intent(MainActivity.this, InstallActivity.class);
                     install.setAction(Intent.ACTION_VIEW);
@@ -1742,16 +2080,32 @@ public class MainActivity extends Activity {
                 String baseUrl = "http://" + ip + ":" + port;
                 String fullUrl = baseUrl + "/?t=" + token;
                 Bitmap qr = QrCode.renderBitmap(fullUrl, dp(196));
+                long endMs = android.os.SystemClock.elapsedRealtime() + 600_000L;
                 mainHandler.post(() -> {
+                    if (!dlg.isShowing() || isFinishing() || isDestroyed()) return;
                     fullUrlHolder[0] = fullUrl;
                     urlView.setText(baseUrl);
-                    pinView.setText(getString(R.string.wifi_pin_label, token));
                     pinView.setVisibility(View.VISIBLE);
                     copyBtn.setVisibility(View.VISIBLE);
                     if (qr != null) {
                         qrView.setImageBitmap(qr);
                         qrWrap.setVisibility(View.VISIBLE);
                     }
+                    stopTimer.run();
+                    wifiCountdownRunnable = new Runnable() {
+                        @Override
+                        public void run() {
+                            if (!dlg.isShowing() || isFinishing() || isDestroyed()) return;
+                            long remSec = Math.max(0L, (endMs - android.os.SystemClock.elapsedRealtime()) / 1000L);
+                            String mmss = String.format(Locale.US, "%02d:%02d", remSec / 60L, remSec % 60L);
+                            pinView.setText(getString(R.string.wifi_pin_timer_fmt,
+                                    token, getString(R.string.wifi_countdown_fmt, mmss)));
+                            if (remSec > 0L) {
+                                mainHandler.postDelayed(this, 1000L);
+                            }
+                        }
+                    };
+                    wifiCountdownRunnable.run();
                     statusView.setText(R.string.wifi_waiting);
                 });
             } catch (Throwable t) {
@@ -1831,7 +2185,7 @@ public class MainActivity extends Activity {
                     instBtn.setText(R.string.btn_rollback);
                     instBtn.setAllCaps(false);
                     instBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-                    instBtn.setTextColor(Color.WHITE);
+                    instBtn.setTextColor(accentTextColor);
                     instBtn.setBackground(GlassUi.makeTintedGlassPill(this, 14));
                     instBtn.setStateListAnimator(null);
                     instBtn.setPadding(dp(12), 0, dp(12), 0);

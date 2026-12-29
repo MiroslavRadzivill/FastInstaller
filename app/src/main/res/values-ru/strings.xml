@@ -261,4 +261,64 @@
     <string name="toast_url_copied">Ссылка скопирована</string>
     <string name="btn_grant_storage">Выдать доступ к файлам</string>
     <string name="recent_storage_hint">Выдайте доступ, чтобы видеть все свежие APK в «Загрузках» и удалять их после установки.</string>
+
+    <!-- v3.0.0 UI -->
+    <string name="pref_appearance_title">Внешний вид</string>
+    <string name="theme_obsidian">Obsidian</string>
+    <string name="theme_oled">OLED</string>
+    <string name="theme_light">Светлая</string>
+    <string name="accent_label">Акцент</string>
+    <string name="accent_ice">Ice</string>
+    <string name="accent_indigo">Indigo</string>
+    <string name="accent_emerald">Emerald</string>
+    <string name="accent_dynamic">Dynamic</string>
+
+    <string name="status_lsp_root">LSPosed • Root</string>
+    <string name="status_shizuku">Shizuku</string>
+    <string name="status_offline">Офлайн</string>
+    <string name="diag_title">Диагностика</string>
+    <string name="diag_lsposed">LSPosed API 102</string>
+    <string name="diag_backend">Движок установки</string>
+    <string name="diag_storage">Доступ ко всем файлам</string>
+    <string name="diag_instant">Instant Commit</string>
+    <string name="diag_spoof">Подмена источника</string>
+    <string name="diag_version">Версия</string>
+    <string name="diag_connected">Подключено</string>
+    <string name="diag_not_connected">Нет связи</string>
+    <string name="diag_granted">Выдан</string>
+    <string name="diag_denied">Не выдан</string>
+    <string name="diag_enabled">Включён</string>
+    <string name="diag_disabled">Выключен</string>
+
+    <string name="filter_all">Все (%1$d)</string>
+    <string name="filter_ok">Успешно (%1$d)</string>
+    <string name="filter_err">Ошибки (%1$d)</string>
+    <string name="wifi_pin_timer_fmt">PIN: %1$s  •  %2$s</string>
+    <string name="wifi_countdown_fmt">Автостоп через %1$s</string>
+
+    <string name="verdict_safe">Безопасное обновление • подпись совпадает, рисков нет</string>
+    <string name="verdict_caution">Обратите внимание: %1$s</string>
+    <string name="verdict_risk">Обнаружен риск: %1$s</string>
+    <string name="verdict_reason_unsigned">без подписи</string>
+    <string name="verdict_reason_sig">другая подпись</string>
+    <string name="verdict_reason_downgrade">понижение версии</string>
+    <string name="verdict_reason_elf">4 КБ ELF</string>
+    <string name="verdict_reason_perms">новые опасные права</string>
+    <string name="step_prepare">Подготовка</string>
+    <string name="step_install">Установка</string>
+    <string name="step_dexopt">dex2oat</string>
+    <string name="inst_done_in_sec">Установлено за %1$s с</string>
+    <string name="inst_source_chip">Источник: %1$s</string>
+    <string name="chip_sig_desc">Схемы подписи APK Signing Block: %1$s</string>
+    <string name="chip_unsigned_desc">Действительная подпись APK не найдена</string>
+    <string name="chip_frosting_desc">В блоке подписи есть метаданные Google Play Frosting</string>
+    <string name="chip_stamp_desc">Присутствует метка происхождения Play Source Stamp v2</string>
+    <string name="chip_rotation_desc">APK использует ротацию ключей v3/v3.1</string>
+    <string name="chip_elf_ok_desc">Все %1$d библиотек .so выровнены под страницы 16 КБ</string>
+    <string name="chip_elf_warn_desc">%1$d из %2$d библиотек .so не выровнены под 16 КБ</string>
+    <string name="chip_diet_desc">Split Diet пропускает лишние ABI/локали: экономия %1$d%% (~%2$s)</string>
+    <string name="chip_risk_none">Опасных связок разрешений не найдено</string>
+    <string name="chip_risk_none_short">Риски: 0</string>
+    <string name="chip_risk_short">⚠ %1$d риск</string>
+    <string name="chip_risk_desc">Найдены связки: %1$s</string>
 </resources>

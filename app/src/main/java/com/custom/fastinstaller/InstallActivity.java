@@ -9,8 +9,10 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.TextUtils;
@@ -18,11 +20,13 @@ import android.text.style.ForegroundColorSpan;
 import android.transition.TransitionManager;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.view.animation.DecelerateInterpolator;
 import android.widget.Button;
+import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.os.Build;
@@ -32,8 +36,11 @@ import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
 
+import java.io.BufferedReader;
 import java.io.File;
+import java.io.InputStreamReader;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -49,6 +56,7 @@ public class InstallActivity extends Activity {
     private int textPrimary;
     private int textSecondary;
     private int accentColor;
+    private int accentTextColor;
 
     private LinearLayout dialogCard;
     private ScrollView scrollView;
@@ -60,6 +68,10 @@ public class InstallActivity extends Activity {
     private ImageView iconView;
     private TextView appNameView;
     private TextView pkgNameView;
+    private TextView verdictBanner;
+    private HorizontalScrollView passportScroll;
+    private LinearLayout passportStrip;
+    private TextView passportCaption;
     private TextView summaryLineView;
     private LinearLayout diffBox;
     private TextView sdkDiffView;
@@ -88,9 +100,17 @@ public class InstallActivity extends Activity {
     private Switch dexoptSwitch;
 
     private LinearLayout progressBox;
+    private LinearLayout stepperRow;
+    private final TextView[] stepDots = new TextView[3];
+    private final TextView[] stepLabels = new TextView[3];
+    private final View[] stepLines = new View[2];
+    private TextView elapsedTimerView;
     private ProgressBar horizontalProgress;
     private TextView progressText;
+    private TextView doneSourceChip;
+    private LinearLayout postActionsRow;
     private Button deleteApkBtn;
+    private Button rollbackBtn;
 
     private Button cancelBtn;
     private Button actionBtn;
@@ -101,6 +121,16 @@ public class InstallActivity extends Activity {
     private boolean isInstalled = false;
     private boolean handedOffToService = false;
     private InstallService.Listener serviceListener;
+    private long installStartMs = 0L;
+    private final Runnable elapsedTicker = new Runnable() {
+        @Override
+        public void run() {
+            if (!isInstalling || elapsedTimerView == null || isFinishing() || isDestroyed()) return;
+            long ms = Math.max(0L, SystemClock.elapsedRealtime() - installStartMs);
+            elapsedTimerView.setText(String.format(Locale.getDefault(), "%.1f s", ms / 1000.0));
+            mainHandler.postDelayed(this, 100L);
+        }
+    };
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -131,12 +161,13 @@ public class InstallActivity extends Activity {
 
     private void initColors() {
         isDark = GlassUi.isDark(this);
-        cardColor = isDark ? 0xB3121826 : 0xD4FFFFFF;
-        secondaryBg = isDark ? 0x401E293B : 0x73E2E8F0;
-        separatorColor = isDark ? 0x26FFFFFF : 0x1F0F172A;
+        cardColor = GlassUi.surfaceColor(this);
+        secondaryBg = isDark ? 0xFF1B202C : 0xFFF1F4F9;
+        separatorColor = isDark ? 0x1AFFFFFF : 0x140F172A;
         textPrimary = GlassUi.textPrimary(isDark);
         textSecondary = GlassUi.textSecondary(isDark);
         accentColor = GlassUi.accent(this);
+        accentTextColor = GlassUi.accentContrast(this);
     }
 
     private GradientDrawable pillBg(int color, int radiusDp) {
@@ -223,9 +254,10 @@ public class InstallActivity extends Activity {
         uninstallReinstallBtn.setAllCaps(false);
         uninstallReinstallBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         uninstallReinstallBtn.setTypeface(Typeface.DEFAULT_BOLD);
-        uninstallReinstallBtn.setTextColor(Color.WHITE);
+        int warnBg = Color.parseColor(isDark ? "#D97706" : "#EA580C");
+        uninstallReinstallBtn.setTextColor(GlassUi.contrastOn(warnBg));
         uninstallReinstallBtn.setBackground(GlassUi.makeBadgePill(
-                this, Color.parseColor(isDark ? "#D97706" : "#EA580C"), Color.TRANSPARENT, 18));
+                this, warnBg, Color.TRANSPARENT, 18));
         uninstallReinstallBtn.setStateListAnimator(null);
         uninstallReinstallBtn.setVisibility(View.GONE);
         GlassUi.attachSquish(uninstallReinstallBtn);
@@ -292,12 +324,49 @@ public class InstallActivity extends Activity {
         headerRow.addView(titleCol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         contentBox.addView(headerRow);
 
+        // Smart-Verdict banner (safe / caution / risk)
+        verdictBanner = new TextView(this);
+        verdictBanner.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        verdictBanner.setTypeface(Typeface.DEFAULT_BOLD);
+        verdictBanner.setPadding(dp(12), dp(8), dp(12), dp(8));
+        verdictBanner.setVisibility(View.GONE);
+        LinearLayout.LayoutParams vbLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        vbLp.topMargin = dp(12);
+        contentBox.addView(verdictBanner, vbLp);
+
         // Clean single summary line
         summaryLineView = new TextView(this);
         summaryLineView.setTextColor(textSecondary);
         summaryLineView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        summaryLineView.setPadding(0, dp(12), 0, 0);
+        summaryLineView.setPadding(0, dp(10), 0, 0);
+        GlassUi.applyTnum(summaryLineView);
         contentBox.addView(summaryLineView);
+
+        // Interactive APK Passport chip strip
+        passportScroll = new HorizontalScrollView(this);
+        passportScroll.setHorizontalScrollBarEnabled(false);
+        passportScroll.setVisibility(View.GONE);
+        passportStrip = new LinearLayout(this);
+        passportStrip.setOrientation(LinearLayout.HORIZONTAL);
+        passportStrip.setGravity(Gravity.CENTER_VERTICAL);
+        passportScroll.addView(passportStrip, new HorizontalScrollView.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams psLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        psLp.topMargin = dp(10);
+        contentBox.addView(passportScroll, psLp);
+
+        passportCaption = new TextView(this);
+        passportCaption.setTextColor(textSecondary);
+        passportCaption.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        passportCaption.setPadding(dp(10), dp(6), dp(10), dp(6));
+        passportCaption.setBackground(GlassUi.makeSubSurface(this, 10));
+        passportCaption.setVisibility(View.GONE);
+        LinearLayout.LayoutParams pcLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        pcLp.topMargin = dp(6);
+        contentBox.addView(passportCaption, pcLp);
 
         // Compact Pre-Install Diff Card (SDK, Permissions diff, Signature check)
         diffBox = new LinearLayout(this);
@@ -312,6 +381,7 @@ public class InstallActivity extends Activity {
         sdkDiffView = new TextView(this);
         sdkDiffView.setTextColor(textSecondary);
         sdkDiffView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        GlassUi.applyTnum(sdkDiffView);
         diffBox.addView(sdkDiffView);
 
         signWarnView = new TextView(this);
@@ -415,40 +485,144 @@ public class InstallActivity extends Activity {
 
         contentBox.addView(optsCard);
 
-        // Progress box
+        // Progress box (3-step stepper + live timer + bar + post-install pills)
         progressBox = new LinearLayout(this);
         progressBox.setOrientation(LinearLayout.VERTICAL);
         progressBox.setVisibility(View.GONE);
-        progressBox.setPadding(0, dp(10), 0, dp(2));
+        progressBox.setBackground(GlassUi.makeSubSurface(this, 16));
+        progressBox.setPadding(dp(14), dp(12), dp(14), dp(12));
+        LinearLayout.LayoutParams pbBoxLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        pbBoxLp.topMargin = dp(10);
+
+        stepperRow = new LinearLayout(this);
+        stepperRow.setOrientation(LinearLayout.HORIZONTAL);
+        stepperRow.setGravity(Gravity.CENTER_VERTICAL);
+        int[] stepTitles = {R.string.step_prepare, R.string.step_install, R.string.step_dexopt};
+        for (int i = 0; i < 3; i++) {
+            LinearLayout stepCol = new LinearLayout(this);
+            stepCol.setOrientation(LinearLayout.VERTICAL);
+            stepCol.setGravity(Gravity.CENTER_HORIZONTAL);
+
+            TextView dot = new TextView(this);
+            dot.setText(String.valueOf(i + 1));
+            dot.setGravity(Gravity.CENTER);
+            dot.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+            dot.setTypeface(Typeface.DEFAULT_BOLD);
+            stepDots[i] = dot;
+            stepCol.addView(dot, new LinearLayout.LayoutParams(dp(20), dp(20)));
+
+            TextView lbl = new TextView(this);
+            lbl.setText(stepTitles[i]);
+            lbl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+            lbl.setSingleLine(true);
+            lbl.setPadding(0, dp(3), 0, 0);
+            stepLabels[i] = lbl;
+            stepCol.addView(lbl);
+
+            stepperRow.addView(stepCol, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            if (i < 2) {
+                View line = new View(this);
+                line.setBackgroundColor(separatorColor);
+                stepLines[i] = line;
+                LinearLayout.LayoutParams lineLp = new LinearLayout.LayoutParams(0, dp(2), 1f);
+                lineLp.leftMargin = dp(6);
+                lineLp.rightMargin = dp(6);
+                lineLp.bottomMargin = dp(14);
+                stepperRow.addView(line, lineLp);
+            }
+        }
+        LinearLayout.LayoutParams srLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        srLp.bottomMargin = dp(10);
+        progressBox.addView(stepperRow, srLp);
 
         horizontalProgress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         horizontalProgress.setMax(100);
         horizontalProgress.setProgressTintList(ColorStateList.valueOf(accentColor));
         progressBox.addView(horizontalProgress);
 
+        LinearLayout progressMetaRow = new LinearLayout(this);
+        progressMetaRow.setOrientation(LinearLayout.HORIZONTAL);
+        progressMetaRow.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams pmLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        pmLp.topMargin = dp(6);
+
         progressText = new TextView(this);
         progressText.setTextColor(textSecondary);
         progressText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        progressText.setPadding(0, dp(4), 0, 0);
-        progressBox.addView(progressText);
+        GlassUi.applyTnum(progressText);
+        progressMetaRow.addView(progressText, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        elapsedTimerView = new TextView(this);
+        elapsedTimerView.setTextColor(textSecondary);
+        elapsedTimerView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        elapsedTimerView.setTypeface(Typeface.DEFAULT_BOLD);
+        elapsedTimerView.setPadding(dp(8), 0, 0, 0);
+        GlassUi.applyTnum(elapsedTimerView);
+        progressMetaRow.addView(elapsedTimerView);
+        progressBox.addView(progressMetaRow, pmLp);
+
+        doneSourceChip = new TextView(this);
+        doneSourceChip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        doneSourceChip.setTypeface(Typeface.DEFAULT_BOLD);
+        doneSourceChip.setTextColor(accentColor);
+        doneSourceChip.setPadding(dp(10), dp(4), dp(10), dp(4));
+        doneSourceChip.setBackground(GlassUi.makeBadgePill(
+                this, GlassUi.withAlpha(accentColor, isDark ? 0x24 : 0x18),
+                GlassUi.withAlpha(accentColor, isDark ? 0x55 : 0x38), 12));
+        doneSourceChip.setVisibility(View.GONE);
+        LinearLayout.LayoutParams dsLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        dsLp.topMargin = dp(8);
+        progressBox.addView(doneSourceChip, dsLp);
+
+        postActionsRow = new LinearLayout(this);
+        postActionsRow.setOrientation(LinearLayout.HORIZONTAL);
+        postActionsRow.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        postActionsRow.setVisibility(View.GONE);
+        LinearLayout.LayoutParams paLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        paLp.topMargin = dp(10);
 
         deleteApkBtn = new Button(this);
         deleteApkBtn.setText(R.string.btn_delete_apk);
         deleteApkBtn.setContentDescription(getString(R.string.btn_delete_apk));
         deleteApkBtn.setAllCaps(false);
-        deleteApkBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        deleteApkBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
         deleteApkBtn.setTypeface(Typeface.DEFAULT_BOLD);
-        deleteApkBtn.setTextColor(Color.parseColor(isDark ? "#FF8A80" : "#DC2626"));
-        deleteApkBtn.setBackground(GlassUi.makeClearGlassPill(this, 18));
+        deleteApkBtn.setTextColor(GlassUi.danger(isDark));
+        deleteApkBtn.setBackground(GlassUi.makeClearGlassPill(this, 16));
         deleteApkBtn.setStateListAnimator(null);
+        deleteApkBtn.setPadding(dp(14), 0, dp(14), 0);
         deleteApkBtn.setVisibility(View.GONE);
         GlassUi.attachSquish(deleteApkBtn);
         LinearLayout.LayoutParams delLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, dp(36));
-        delLp.topMargin = dp(8);
-        progressBox.addView(deleteApkBtn, delLp);
+        delLp.rightMargin = dp(8);
+        postActionsRow.addView(deleteApkBtn, delLp);
 
-        contentBox.addView(progressBox);
+        rollbackBtn = new Button(this);
+        rollbackBtn.setText(R.string.btn_rollback);
+        rollbackBtn.setContentDescription(getString(R.string.btn_rollback));
+        rollbackBtn.setAllCaps(false);
+        rollbackBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        rollbackBtn.setTypeface(Typeface.DEFAULT_BOLD);
+        rollbackBtn.setTextColor(GlassUi.warning(isDark));
+        rollbackBtn.setBackground(GlassUi.makeClearGlassPill(this, 16));
+        rollbackBtn.setStateListAnimator(null);
+        rollbackBtn.setPadding(dp(14), 0, dp(14), 0);
+        rollbackBtn.setVisibility(View.GONE);
+        GlassUi.attachSquish(rollbackBtn);
+        postActionsRow.addView(rollbackBtn, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(36)));
+
+        progressBox.addView(postActionsRow, paLp);
+        updateStepper(0, false);
+
+        contentBox.addView(progressBox, pbBoxLp);
 
         scrollView.addView(contentBox);
         dialogCard.addView(scrollView, new LinearLayout.LayoutParams(
@@ -480,7 +654,7 @@ public class InstallActivity extends Activity {
         actionBtn.setText(R.string.btn_install);
         actionBtn.setAllCaps(false);
         actionBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        actionBtn.setTextColor(Color.WHITE);
+        actionBtn.setTextColor(accentTextColor);
         actionBtn.setTypeface(Typeface.DEFAULT_BOLD);
         actionBtn.setBackground(GlassUi.makeTintedGlassPill(this, 24));
         actionBtn.setStateListAnimator(null);
@@ -607,6 +781,14 @@ public class InstallActivity extends Activity {
         errorBox.setVisibility(View.GONE);
         uninstallReinstallBtn.setVisibility(View.GONE);
         progressBox.setVisibility(View.GONE);
+        verdictBanner.setVisibility(View.GONE);
+        passportScroll.setVisibility(View.GONE);
+        passportCaption.setVisibility(View.GONE);
+        doneSourceChip.setVisibility(View.GONE);
+        postActionsRow.setVisibility(View.GONE);
+        deleteApkBtn.setVisibility(View.GONE);
+        rollbackBtn.setVisibility(View.GONE);
+        mainHandler.removeCallbacks(elapsedTicker);
         actionBtn.setVisibility(View.VISIBLE);
         actionBtn.setEnabled(false);
         cancelBtn.setEnabled(true);
@@ -817,42 +999,8 @@ public class InstallActivity extends Activity {
         if (!pkg.dangerousPerms.isEmpty()) {
             det.append(getString(R.string.inst_det_perms_line, String.join(", ", pkg.dangerousPerms)));
         }
-        // APK Passport: Signing Block, Play Frosting, ELF 16KB, Anti-Scam combos, Split Diet
-        List<String> passportBadges = new ArrayList<>();
-        if (pkg.signingSchemes != null && !pkg.signingSchemes.isEmpty()) {
-            passportBadges.add("Sig " + pkg.signingSchemes);
-        }
-        if (pkg.playFrosting) passportBadges.add("Play Frosting");
-        if (pkg.sourceStampV2) passportBadges.add("Source Stamp");
-        if (pkg.hasRotationLineage) passportBadges.add("v3 Rotation");
-        if (pkg.elf16kChecked > 0) {
-            if (pkg.elf16kUnaligned.isEmpty()) {
-                passportBadges.add("16KB OK (" + pkg.elf16kChecked + ")");
-            } else {
-                passportBadges.add("⚠ 16KB: " + pkg.elf16kUnaligned.size() + "/" + pkg.elf16kChecked + " unaligned");
-            }
-        }
-        if (!pkg.splitEntries.isEmpty() && pkg.sourceFile != null && pkg.sourceFile.isFile()) {
-            long selectedBytes = 0L;
-            for (PackageInspector.SplitEntryInfo se : pkg.splitEntries) {
-                if (se.size > 0) selectedBytes += se.size;
-            }
-            long rawBytes = pkg.sourceFile.length();
-            if (selectedBytes > 0 && selectedBytes < rawBytes) {
-                CapabilityAndElfInspector.SplitDiet diet =
-                        CapabilityAndElfInspector.computeSplitDiet(rawBytes, selectedBytes);
-                if (diet.savedPercent >= 5) {
-                    passportBadges.add("Split Diet: −" + diet.savedPercent + "%");
-                }
-            }
-        }
-        if (!passportBadges.isEmpty()) {
-            det.append("\nPassport: ").append(String.join("  •  ", passportBadges));
-        }
-        if (!pkg.riskyCombos.isEmpty()) {
-            det.append("\n⚠ ").append(String.join("  •  ", pkg.riskyCombos));
-        }
         pkgDetailsView.setText(det.toString());
+        populateVerdictAndPassport(pkg, isExisting);
 
         // Highlight permission diff header when newly added permissions exist
         if (isExisting && !pkg.addedPermissions.isEmpty()) {
@@ -950,12 +1098,21 @@ public class InstallActivity extends Activity {
 
         isInstalling = true;
         handedOffToService = true;
+        installStartMs = SystemClock.elapsedRealtime();
         errorBox.setVisibility(View.GONE);
         uninstallReinstallBtn.setVisibility(View.GONE);
+        doneSourceChip.setVisibility(View.GONE);
+        postActionsRow.setVisibility(View.GONE);
+        if (deleteApkBtn != null) deleteApkBtn.setVisibility(View.GONE);
+        if (rollbackBtn != null) rollbackBtn.setVisibility(View.GONE);
         progressBox.setVisibility(View.VISIBLE);
         horizontalProgress.setProgress(0);
+        updateStepper(0, false);
         progressText.setTextColor(textSecondary);
         progressText.setText(uninstallKeepingData ? R.string.inst_removing_old : R.string.notif_preparing);
+        elapsedTimerView.setText("0.0 s");
+        mainHandler.removeCallbacks(elapsedTicker);
+        mainHandler.postDelayed(elapsedTicker, 100L);
         cancelBtn.setEnabled(true);
         cancelBtn.setText(R.string.btn_minimize);
         actionBtn.setEnabled(false);
@@ -986,7 +1143,9 @@ public class InstallActivity extends Activity {
         final String histVer = parsedPkg.versionName;
         final String histBackend = PrefsHelper.getInstallBackend(this);
         final String apkRealPath = parsedPkg.realFilePath;
-        if (deleteApkBtn != null) deleteApkBtn.setVisibility(View.GONE);
+        final String activeSourceLabel = !opts.spoofPlayStore
+                ? "Direct"
+                : (PrefsHelper.DEFAULT_SPOOF_PACKAGE.equals(opts.spoofPackage) ? "Play Store" : opts.spoofPackage);
 
         serviceListener = new InstallService.Listener() {
             @Override
@@ -994,6 +1153,8 @@ public class InstallActivity extends Activity {
                 if (isFinishing() || isDestroyed()) return;
                 horizontalProgress.setProgress(pct);
                 progressText.setText(stage);
+                int step = pct >= 94 ? 2 : (pct >= 12 ? 1 : 0);
+                updateStepper(step, false);
             }
 
             @Override
@@ -1005,15 +1166,29 @@ public class InstallActivity extends Activity {
                 if (isFinishing() || isDestroyed()) return;
                 isInstalling = false;
                 isInstalled = true;
+                mainHandler.removeCallbacks(elapsedTicker);
+                long elapsedMs = Math.max(0L, SystemClock.elapsedRealtime() - installStartMs);
+                String secStr = String.format(Locale.getDefault(), "%.2f", elapsedMs / 1000.0);
+                horizontalProgress.setProgress(100);
+                updateStepper(3, true);
+                progressBox.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                elapsedTimerView.setText(secStr + " s");
                 cancelBtn.setEnabled(true);
                 cancelBtn.setText(R.string.btn_done);
                 progressText.setTextColor(GlassUi.success(isDark));
-                progressText.setText(message);
+                progressText.setText(getString(R.string.inst_done_in_sec, secStr));
 
+                if (doneSourceChip != null) {
+                    doneSourceChip.setText(getString(R.string.inst_source_chip, activeSourceLabel));
+                    doneSourceChip.setVisibility(View.VISIBLE);
+                }
+
+                boolean showPostRow = false;
                 if (deleteApkBtn != null && !deleteAfter && apkRealPath != null) {
                     File apkFile = new File(apkRealPath);
                     if (apkFile.exists()) {
                         deleteApkBtn.setVisibility(View.VISIBLE);
+                        showPostRow = true;
                         deleteApkBtn.setOnClickListener(v -> {
                             boolean deleted = apkFile.delete();
                             if (deleted || !apkFile.exists()) {
@@ -1022,9 +1197,35 @@ public class InstallActivity extends Activity {
                                         R.string.toast_apk_deleted,
                                         android.widget.Toast.LENGTH_SHORT).show();
                                 deleteApkBtn.setVisibility(View.GONE);
+                                if (rollbackBtn == null || rollbackBtn.getVisibility() != View.VISIBLE) {
+                                    postActionsRow.setVisibility(View.GONE);
+                                }
                             }
                         });
                     }
+                }
+                if (showPostRow) {
+                    postActionsRow.setVisibility(View.VISIBLE);
+                }
+
+                final String rollbackPkg = packageName != null ? packageName : histPkg;
+                if (rollbackBtn != null && rollbackPkg != null && !rollbackPkg.isEmpty()) {
+                    executor.execute(() -> {
+                        File latestBackup = findLatestBackup(rollbackPkg);
+                        if (latestBackup == null) return;
+                        mainHandler.post(() -> {
+                            if (isFinishing() || isDestroyed() || !isInstalled) return;
+                            rollbackBtn.setVisibility(View.VISIBLE);
+                            postActionsRow.setVisibility(View.VISIBLE);
+                            rollbackBtn.setOnClickListener(v -> {
+                                Intent rb = new Intent(InstallActivity.this, InstallActivity.class);
+                                rb.setAction(Intent.ACTION_VIEW);
+                                rb.setData(Uri.fromFile(latestBackup));
+                                startActivity(rb);
+                                finish();
+                            });
+                        });
+                    });
                 }
 
                 Intent launch = packageName != null
@@ -1047,6 +1248,7 @@ public class InstallActivity extends Activity {
                 if (isFinishing() || isDestroyed()) return;
                 isInstalling = false;
                 handedOffToService = false;
+                mainHandler.removeCallbacks(elapsedTicker);
                 cancelBtn.setEnabled(true);
                 cancelBtn.setText(R.string.btn_close);
                 actionBtn.setEnabled(true);
@@ -1134,9 +1336,223 @@ public class InstallActivity extends Activity {
         }
     }
 
+    private void populateVerdictAndPassport(PackageInspector.ParsedPackage pkg, boolean isExisting) {
+        if (verdictBanner == null || passportStrip == null || passportScroll == null || passportCaption == null) return;
+
+        // 1. Smart-Verdict banner
+        boolean hasDangerAddedPerm = false;
+        if (isExisting) {
+            for (String p : pkg.addedPermissions) {
+                if (p.contains("SMS") || p.contains("CONTACT") || p.contains("CAMERA")
+                        || p.contains("AUDIO") || p.contains("LOCATION") || p.contains("CALL_LOG")
+                        || p.contains("INSTALL_PACKAGES") || p.contains("ACCESSIBILITY") || p.contains("ALERT_WINDOW")) {
+                    hasDangerAddedPerm = true;
+                    break;
+                }
+            }
+        }
+        boolean isDowngrade = pkg.installState == PackageInspector.InstallState.DOWNGRADE;
+        if (!pkg.riskyCombos.isEmpty()) {
+            int col = GlassUi.danger(isDark);
+            verdictBanner.setText("● " + getString(R.string.verdict_risk, String.join(", ", pkg.riskyCombos)));
+            verdictBanner.setTextColor(col);
+            verdictBanner.setBackground(GlassUi.makeBadgePill(
+                    this, GlassUi.withAlpha(col, isDark ? 0x24 : 0x16),
+                    GlassUi.withAlpha(col, isDark ? 0x55 : 0x3A), 12));
+            verdictBanner.setVisibility(View.VISIBLE);
+        } else {
+            List<String> reasons = new ArrayList<>();
+            if (pkg.unsigned) reasons.add(getString(R.string.verdict_reason_unsigned));
+            if (isExisting && pkg.signatureKnown && !pkg.signatureMatches) {
+                reasons.add(getString(R.string.verdict_reason_sig));
+            }
+            if (isDowngrade) reasons.add(getString(R.string.verdict_reason_downgrade));
+            if (!pkg.elf16kUnaligned.isEmpty()) reasons.add(getString(R.string.verdict_reason_elf));
+            if (hasDangerAddedPerm) reasons.add(getString(R.string.verdict_reason_perms));
+
+            if (!reasons.isEmpty()) {
+                int col = GlassUi.warning(isDark);
+                verdictBanner.setText("● " + getString(R.string.verdict_caution, String.join(" • ", reasons)));
+                verdictBanner.setTextColor(col);
+                verdictBanner.setBackground(GlassUi.makeBadgePill(
+                        this, GlassUi.withAlpha(col, isDark ? 0x24 : 0x16),
+                        GlassUi.withAlpha(col, isDark ? 0x55 : 0x3A), 12));
+                verdictBanner.setVisibility(View.VISIBLE);
+            } else if (isExisting && pkg.signatureKnown && pkg.signatureMatches) {
+                int col = GlassUi.success(isDark);
+                verdictBanner.setText("● " + getString(R.string.verdict_safe));
+                verdictBanner.setTextColor(col);
+                verdictBanner.setBackground(GlassUi.makeBadgePill(
+                        this, GlassUi.withAlpha(col, isDark ? 0x22 : 0x14),
+                        GlassUi.withAlpha(col, isDark ? 0x4E : 0x32), 12));
+                verdictBanner.setVisibility(View.VISIBLE);
+            } else {
+                verdictBanner.setVisibility(View.GONE);
+            }
+        }
+
+        // 2. Interactive APK Passport chip strip
+        passportStrip.removeAllViews();
+        passportCaption.setVisibility(View.GONE);
+        passportCaption.setTag(null);
+
+        if (pkg.unsigned) {
+            addPassportChip("Unsigned", GlassUi.danger(isDark), getString(R.string.chip_unsigned_desc));
+        } else if (pkg.signingSchemes != null && !pkg.signingSchemes.isEmpty()) {
+            boolean legacyV1Only = pkg.signingSchemes.equalsIgnoreCase("v1") || pkg.signingSchemes.equalsIgnoreCase("JAR");
+            int sigCol = legacyV1Only ? GlassUi.warning(isDark) : GlassUi.success(isDark);
+            addPassportChip(pkg.signingSchemes + (legacyV1Only ? " ⚠" : " ✓"), sigCol,
+                    getString(R.string.chip_sig_desc, pkg.signingSchemes));
+        }
+        if (pkg.playFrosting) {
+            addPassportChip("Play Frosting", accentColor, getString(R.string.chip_frosting_desc));
+        }
+        if (pkg.sourceStampV2) {
+            addPassportChip("Source Stamp", GlassUi.success(isDark), getString(R.string.chip_stamp_desc));
+        }
+        if (pkg.hasRotationLineage) {
+            addPassportChip("v3 Rotation", accentColor, getString(R.string.chip_rotation_desc));
+        }
+        if (pkg.elf16kChecked > 0) {
+            if (pkg.elf16kUnaligned.isEmpty()) {
+                addPassportChip("16 KB ELF ✓", GlassUi.success(isDark),
+                        getString(R.string.chip_elf_ok_desc, pkg.elf16kChecked));
+            } else {
+                addPassportChip("4 KB ELF ⚠", GlassUi.warning(isDark),
+                        getString(R.string.chip_elf_warn_desc, pkg.elf16kUnaligned.size(), pkg.elf16kChecked));
+            }
+        }
+        if (!pkg.splitEntries.isEmpty() && pkg.sourceFile != null && pkg.sourceFile.isFile()) {
+            long selectedBytes = 0L;
+            for (PackageInspector.SplitEntryInfo se : pkg.splitEntries) {
+                if (se.size > 0) selectedBytes += se.size;
+            }
+            long rawBytes = pkg.sourceFile.length();
+            if (selectedBytes > 0 && selectedBytes < rawBytes) {
+                CapabilityAndElfInspector.SplitDiet diet =
+                        CapabilityAndElfInspector.computeSplitDiet(rawBytes, selectedBytes);
+                if (diet.savedPercent >= 5) {
+                    String savedStr = formatSize(Math.max(0L, rawBytes - selectedBytes));
+                    addPassportChip("Split −" + diet.savedPercent + "%", accentColor,
+                            getString(R.string.chip_diet_desc, diet.savedPercent, savedStr));
+                }
+            }
+        }
+        if (pkg.riskyCombos.isEmpty()) {
+            addPassportChip(getString(R.string.chip_risk_none_short), GlassUi.success(isDark),
+                    getString(R.string.chip_risk_none));
+        } else {
+            addPassportChip(getString(R.string.chip_risk_short, pkg.riskyCombos.size()),
+                    GlassUi.danger(isDark),
+                    getString(R.string.chip_risk_desc, String.join(", ", pkg.riskyCombos)));
+        }
+
+        passportScroll.setVisibility(passportStrip.getChildCount() > 0 ? View.VISIBLE : View.GONE);
+    }
+
+    private void addPassportChip(String label, int color, String description) {
+        TextView chip = new TextView(this);
+        chip.setText(label);
+        chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        chip.setTypeface(Typeface.DEFAULT_BOLD);
+        chip.setTextColor(color);
+        chip.setSingleLine(true);
+        chip.setPadding(dp(10), dp(5), dp(10), dp(5));
+        chip.setBackground(GlassUi.makeBadgePill(
+                this, GlassUi.withAlpha(color, isDark ? 0x20 : 0x14),
+                GlassUi.withAlpha(color, isDark ? 0x4A : 0x30), 14));
+        chip.setContentDescription(label + ". " + description);
+        GlassUi.applyTnum(chip);
+        GlassUi.attachSquish(chip);
+        chip.setOnClickListener(v -> {
+            beginSmoothSheetTransition();
+            Object prev = passportCaption.getTag();
+            if (passportCaption.getVisibility() == View.VISIBLE && label.equals(prev)) {
+                passportCaption.setVisibility(View.GONE);
+                passportCaption.setTag(null);
+            } else {
+                passportCaption.setText(description);
+                passportCaption.setTag(label);
+                passportCaption.setVisibility(View.VISIBLE);
+            }
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.rightMargin = dp(6);
+        passportStrip.addView(chip, lp);
+    }
+
+    private void updateStepper(int activeStep, boolean allDone) {
+        int doneColor = GlassUi.success(isDark);
+        for (int i = 0; i < 3; i++) {
+            if (stepDots[i] == null || stepLabels[i] == null) continue;
+            boolean done = allDone || i < activeStep;
+            boolean active = !allDone && i == activeStep;
+            if (done) {
+                stepDots[i].setText("✓");
+                stepDots[i].setTextColor(GlassUi.contrastOn(doneColor));
+                stepDots[i].setBackground(GlassUi.makeBadgePill(this, doneColor, Color.TRANSPARENT, 12));
+                stepLabels[i].setTextColor(doneColor);
+                stepLabels[i].setTypeface(Typeface.DEFAULT_BOLD);
+            } else if (active) {
+                stepDots[i].setText(String.valueOf(i + 1));
+                stepDots[i].setTextColor(accentTextColor);
+                stepDots[i].setBackground(GlassUi.makeBadgePill(this, accentColor, Color.TRANSPARENT, 12));
+                stepLabels[i].setTextColor(textPrimary);
+                stepLabels[i].setTypeface(Typeface.DEFAULT_BOLD);
+            } else {
+                stepDots[i].setText(String.valueOf(i + 1));
+                stepDots[i].setTextColor(textSecondary);
+                stepDots[i].setBackground(GlassUi.makeBadgePill(
+                        this, Color.TRANSPARENT, separatorColor, 12));
+                stepLabels[i].setTextColor(textSecondary);
+                stepLabels[i].setTypeface(Typeface.DEFAULT);
+            }
+        }
+        for (int i = 0; i < 2; i++) {
+            if (stepLines[i] == null) continue;
+            boolean lineDone = allDone || i < activeStep;
+            stepLines[i].setBackgroundColor(lineDone ? doneColor : separatorColor);
+        }
+    }
+
+    private File findLatestBackup(String pkgName) {
+        File backupDir = new File(
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+                "FastInstaller_Backups");
+        String prefix = pkgName + "_v";
+        List<File> matches = new ArrayList<>();
+        File[] direct = backupDir.listFiles((dir, name) -> {
+            String low = name.toLowerCase(Locale.ROOT);
+            return name.startsWith(prefix) && (low.endsWith(".apk") || low.endsWith(".apks"));
+        });
+        if (direct != null) {
+            Collections.addAll(matches, direct);
+        } else {
+            try {
+                Process p = new ProcessBuilder("su", "-c", "ls -1 \"" + backupDir.getAbsolutePath() + "\" 2>/dev/null").start();
+                try (BufferedReader br = new BufferedReader(new InputStreamReader(p.getInputStream()))) {
+                    String line;
+                    while ((line = br.readLine()) != null) {
+                        String nm = line.trim();
+                        String low = nm.toLowerCase(Locale.ROOT);
+                        if (nm.startsWith(prefix) && (low.endsWith(".apk") || low.endsWith(".apks"))) {
+                            matches.add(new File(backupDir, nm));
+                        }
+                    }
+                }
+                p.waitFor();
+            } catch (Throwable ignored) {}
+        }
+        if (matches.isEmpty()) return null;
+        Collections.sort(matches, (a, b) -> b.getName().compareToIgnoreCase(a.getName()));
+        return matches.get(0);
+    }
+
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        mainHandler.removeCallbacks(elapsedTicker);
         InstallService.clearListener(serviceListener);
         if (!handedOffToService) {
             cleanupParsedPackage(parsedPkg);

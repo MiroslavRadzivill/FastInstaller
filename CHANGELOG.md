@@ -1,5 +1,13 @@
 # Changelog
 
+## v3.0.0
+- **Obsidian / OLED / Porcelain Light themes & selectable accents:** crisp minimal glass palette in `GlassUi.java` with **Ice**, **Indigo**, **Emerald**, and **Dynamic (Monet)** accent options, AA/AAA contrast-safe button text (`accentContrast`), tabular numerals (`tnum`), and a single subtle top glow (no multi-orb blur soup).
+- **Smart-Verdict & interactive APK Passport (`InstallActivity`):** green/amber/red verdict banner directly under the header plus horizontally scrollable Passport chips (`V2/V3/V3.1`, `Play Frosting`, `Source Stamp`, `v3 Rotation`, `16 KB ELF`, `Split Diet −%`, `Risks`) with tap-to-explain captions.
+- **3-step install stepper, live timer & rollback:** `Prepare → Install → dex2oat` stepper with live `0.0 s` counter, haptic feedback on completion, active source pill, and one-tap **Rollback** button whenever a matching backup exists in `Download/FastInstaller_Backups`.
+- **True Bottom Sheets & Diagnostics:** converted modal dialogs into rounded-top bottom sheets with drag handles and slide-up transitions; added a clickable header status capsule opening **Diagnostics** (LSPosed API 102, backend, all-files access shortcut, Instant Commit, spoof package, version).
+- **History filter pills & live Wi-Fi countdown:** added **All / OK / Errors** filter pills with counts in Install History and a live `10:00 → 00:00` countdown timer in the Wi-Fi Receiver sheet.
+- **Build & docs:** pure Java 11 Android Views (no Compose rewrite, ~1.9 MB APK), synced `README.md` architecture tree (`SigningBlockParser`, `CapabilityAndElfInspector`, `SecurityGuards`).
+
 ## v2.6.3
 - **APK Passport:** inspects APK Signing Block v2/v3/v3.1, Play Frosting metadata, 16 KB ELF page alignment, anti-scam permission combinations, and Split Diet details directly in the install dialog.
 - **Wi-Fi receiver security hardening:** PIN retry/upload/archive quotas with `SecurityGuardsTest` and signing certificate check.
