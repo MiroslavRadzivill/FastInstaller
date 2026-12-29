@@ -290,9 +290,9 @@
     <string name="diag_enabled">Включён</string>
     <string name="diag_disabled">Выключен</string>
 
-    <string name="filter_all">Все (%1$d)</string>
-    <string name="filter_ok">Успешно (%1$d)</string>
-    <string name="filter_err">Ошибки (%1$d)</string>
+    <string name="hist_filter_all">Все (%1$d)</string>
+    <string name="hist_filter_ok">Успешно (%1$d)</string>
+    <string name="hist_filter_err">Ошибки (%1$d)</string>
     <string name="wifi_pin_timer_fmt">PIN: %1$s  •  %2$s</string>
     <string name="wifi_countdown_fmt">Автостоп через %1$s</string>
 

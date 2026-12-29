@@ -290,9 +290,9 @@
     <string name="diag_enabled">Enabled</string>
     <string name="diag_disabled">Disabled</string>
 
-    <string name="filter_all">All (%1$d)</string>
-    <string name="filter_ok">OK (%1$d)</string>
-    <string name="filter_err">Errors (%1$d)</string>
+    <string name="hist_filter_all">All (%1$d)</string>
+    <string name="hist_filter_ok">OK (%1$d)</string>
+    <string name="hist_filter_err">Errors (%1$d)</string>
     <string name="wifi_pin_timer_fmt">PIN: %1$s  •  %2$s</string>
     <string name="wifi_countdown_fmt">Auto-stops in %1$s</string>
 

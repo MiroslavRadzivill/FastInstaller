@@ -1794,9 +1794,9 @@ public class MainActivity extends Activity {
         Dialog[] holder = new Dialog[1];
         TextView[] filterPills = new TextView[3];
         String[] filterLabels = {
-                getString(R.string.filter_all, okCount + errCount),
-                getString(R.string.filter_ok, okCount),
-                getString(R.string.filter_err, errCount)
+                getString(R.string.hist_filter_all, okCount + errCount),
+                getString(R.string.hist_filter_ok, okCount),
+                getString(R.string.hist_filter_err, errCount)
         };
         final int[] activeFilter = {0};
 
