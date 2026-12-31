@@ -121,3 +121,9 @@ Build via `scripts/build.sh` (reads `version.properties`). Pure-Java unit tests 
 
 ### Автор
 Made by **Neuromaniac**
+
+---
+
+<div align="center">
+<sub>If FastInstaller helps you, consider supporting it with a star ⭐ · Если проект полезен — поддержите его звездой ⭐</sub>
+</div>
