@@ -1280,7 +1280,8 @@ public class InstallActivity extends Activity {
     private void showError(String msg) {
         loadingBox.setVisibility(View.GONE);
         errorBox.setVisibility(View.VISIBLE);
-        errorBox.setText(msg != null ? msg : getString(R.string.notif_unknown_error));
+        boolean ru = "ru".equalsIgnoreCase(java.util.Locale.getDefault().getLanguage());
+        errorBox.setText(InstallErrorHelper.explain(msg, ru));
         boolean canUninstallRetry = parsedPkg != null
                 && parsedPkg.packageName != null
                 && !parsedPkg.packageName.isEmpty()

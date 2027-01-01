@@ -1456,49 +1456,81 @@ public class MainActivity extends Activity {
     }
 
     private void showUserProfileDialog(TextView userSub) {
-        String[] labels = {getString(R.string.profile_primary), getString(R.string.profile_clone), getString(R.string.profile_all)};
-        String[] values = {"0", "999", "all"};
-        String current = PrefsHelper.getInstallUser(this);
+        executor.execute(() -> {
+            java.util.List<String> labelList = new java.util.ArrayList<>();
+            java.util.List<String> valueList = new java.util.ArrayList<>();
+            labelList.add(getString(R.string.profile_primary));
+            valueList.add("0");
+            labelList.add(getString(R.string.profile_clone));
+            valueList.add("999");
 
-        LinearLayout list = new LinearLayout(this);
-        list.setOrientation(LinearLayout.VERTICAL);
-        list.setBackground(GlassUi.makeSubSurface(this, 16));
-        list.setPadding(dp(14), dp(6), dp(14), dp(6));
+            try {
+                Process p = Runtime.getRuntime().exec(new String[]{"su", "-c", "pm list users 2>/dev/null"});
+                java.io.BufferedReader br = new java.io.BufferedReader(
+                        new java.io.InputStreamReader(p.getInputStream()));
+                StringBuilder sb = new StringBuilder();
+                String ln;
+                while ((ln = br.readLine()) != null) sb.append(ln).append('\n');
+                p.waitFor(2, java.util.concurrent.TimeUnit.SECONDS);
+                for (String[] u : InstallErrorHelper.parseUsers(sb.toString())) {
+                    if (!valueList.contains(u[0])) {
+                        labelList.add(u[1] + " (user " + u[0] + ")");
+                        valueList.add(u[0]);
+                    }
+                }
+            } catch (Throwable ignored) {}
 
-        Dialog[] holder = new Dialog[1];
-        for (int i = 0; i < labels.length; i++) {
-            final int idx = i;
-            if (i > 0) list.addView(makeSeparator());
-            LinearLayout row = new LinearLayout(this);
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(0, dp(11), 0, dp(11));
+            labelList.add(getString(R.string.profile_all));
+            valueList.add("all");
 
-            TextView tv = new TextView(this);
-            tv.setText(labels[i]);
-            boolean active = values[i].equals(current);
-            tv.setTextColor(active ? accentColor : textPrimary);
-            tv.setTypeface(active ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
-            tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-            row.addView(tv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            String[] labels = labelList.toArray(new String[0]);
+            String[] values = valueList.toArray(new String[0]);
 
-            if (active) {
-                TextView check = new TextView(this);
-                check.setText("✓");
-                check.setTextColor(accentColor);
-                check.setTypeface(Typeface.DEFAULT_BOLD);
-                row.addView(check);
-            }
-            row.setOnClickListener(v -> {
-                PrefsHelper.setInstallUser(this, values[idx]);
-                userSub.setText(formatUserLabel(values[idx]));
-                if (holder[0] != null) holder[0].dismiss();
+            mainHandler.post(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                String current = PrefsHelper.getInstallUser(this);
+
+                LinearLayout list = new LinearLayout(this);
+                list.setOrientation(LinearLayout.VERTICAL);
+                list.setBackground(GlassUi.makeSubSurface(this, 16));
+                list.setPadding(dp(14), dp(6), dp(14), dp(6));
+
+                Dialog[] holder = new Dialog[1];
+                for (int i = 0; i < labels.length; i++) {
+                    final int idx = i;
+                    if (i > 0) list.addView(makeSeparator());
+                    LinearLayout row = new LinearLayout(this);
+                    row.setOrientation(LinearLayout.HORIZONTAL);
+                    row.setGravity(Gravity.CENTER_VERTICAL);
+                    row.setPadding(0, dp(11), 0, dp(11));
+
+                    TextView tv = new TextView(this);
+                    tv.setText(labels[i]);
+                    boolean active = values[i].equals(current);
+                    tv.setTextColor(active ? accentColor : textPrimary);
+                    tv.setTypeface(active ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+                    tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+                    row.addView(tv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+                    if (active) {
+                        TextView check = new TextView(this);
+                        check.setText("✓");
+                        check.setTextColor(accentColor);
+                        check.setTypeface(Typeface.DEFAULT_BOLD);
+                        row.addView(check);
+                    }
+                    row.setOnClickListener(v -> {
+                        PrefsHelper.setInstallUser(this, values[idx]);
+                        userSub.setText(formatUserLabel(values[idx]));
+                        if (holder[0] != null) holder[0].dismiss();
+                    });
+                    list.addView(row);
+                }
+
+                holder[0] = createGlassDialog(getString(R.string.dlg_profile_title), list, getString(R.string.btn_cancel), null);
+                holder[0].show();
             });
-            list.addView(row);
-        }
-
-        holder[0] = createGlassDialog(getString(R.string.dlg_profile_title), list, getString(R.string.btn_cancel), null);
-        holder[0].show();
+        });
     }
 
     private String formatDexoptLabel(String mode) {
