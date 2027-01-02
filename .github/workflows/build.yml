@@ -68,7 +68,11 @@ jobs:
               || { echo "::error::Unexpected signing certificate SHA-256"; exit 1; }
           fi
           "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging out/FastInstaller.apk | head -n 5
-          (cd out && sha256sum FastInstaller.apk > FastInstaller-SHA256SUMS)
+          VER_NAME="$(grep '^versionName=' version.properties | cut -d= -f2 | tr -d '\r')"
+          APK_NAME="FastInstaller-v${VER_NAME}.apk"
+          mv out/FastInstaller.apk "out/${APK_NAME}"
+          echo "APK_NAME=${APK_NAME}" >> "$GITHUB_ENV"
+          (cd out && sha256sum "${APK_NAME}" > FastInstaller-SHA256SUMS)
 
       - name: Run pure-Java unit tests
         run: |
@@ -87,7 +91,7 @@ jobs:
         with:
           name: FastInstaller-apk
           path: |
-            out/FastInstaller.apk
+            out/${{ env.APK_NAME }}
             out/FastInstaller-SHA256SUMS
 
       - name: Check signing secrets
@@ -106,5 +110,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release upload "$GITHUB_REF_NAME" out/FastInstaller.apk out/FastInstaller-SHA256SUMS --clobber \
-            || gh release create "$GITHUB_REF_NAME" out/FastInstaller.apk out/FastInstaller-SHA256SUMS --generate-notes --verify-tag
+          gh release upload "$GITHUB_REF_NAME" "out/${APK_NAME}" out/FastInstaller-SHA256SUMS --clobber \
+            || gh release create "$GITHUB_REF_NAME" "out/${APK_NAME}" out/FastInstaller-SHA256SUMS --generate-notes --verify-tag
