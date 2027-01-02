@@ -64,6 +64,7 @@ echo "2) aapt2 link (v${versionName} / code ${versionCode})"
 "$AAPT2" link \
   -I "$ANDROID_JAR" \
   --manifest app/src/main/AndroidManifest.xml \
+  --rename-manifest-package io.github.neuromaniacai.fastinstaller \
   --java "$WORK/gen" \
   --min-sdk-version "$minSdk" \
   --target-sdk-version "$targetSdk" \

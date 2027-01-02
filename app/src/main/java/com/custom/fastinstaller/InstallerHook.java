@@ -34,7 +34,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public class InstallerHook extends XposedModule {
 
     private static final String TAG = "FastInstallerHook";
-    private static final String SELF_PKG = "com.custom.fastinstaller";
+    private static final String SELF_PKG = "io.github.neuromaniacai.fastinstaller";
     private static final String INSTALL_ACTIVITY = "com.custom.fastinstaller.InstallActivity";
     private static final String PLAY_STORE_PKG = "com.android.vending";
     private static final int PER_USER_RANGE = 100000;
