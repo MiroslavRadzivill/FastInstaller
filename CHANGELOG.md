@@ -1,5 +1,9 @@
 # Changelog
 
+## v4.0.2
+- **Fixed browser download hijacking (`No content provider: https://...`):** `InstallerHook` now only intercepts `file://` and `content://` intents (never `http://` / `https://` links ending in `.apk` / `.zip` / etc.), and checks extensions strictly on `uri.getPath()`. `InstallActivity` also forwards any web URL back to the browser/downloader as a safety net.
+- **Fixed unreachable file-manager `FileProvider` URIs (e.g. Root Explorer `No content provider: content://com.speedsoftware.rootexplorer.fileprovider/root/storage/...`):** when `ContentResolver.openInputStream` fails, `PackageInspector` now falls back to a canonicalized readable path strictly under `/storage/`.
+
 ## v4.0.1
 - **Collapsible Recent Files card:** tap the `Recent Files` header (shows item count pill and animated chevron, or amber `!` badge when all-files access is missing) to expand/collapse the list with smooth transition. Defaults to collapsed so `System & Interception` sits visibly above the floating bottom bar, and remembers your choice (`PrefsHelper.KEY_RECENT_EXPANDED`). Batch select button appears only when expanded.
 

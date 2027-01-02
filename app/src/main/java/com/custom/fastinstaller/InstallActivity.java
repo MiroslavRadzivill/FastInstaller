@@ -783,6 +783,21 @@ public class InstallActivity extends Activity {
             showError(getString(R.string.inst_no_file));
             return;
         }
+        if (sessionId == -1 && uri != null && SecurityGuards.isWebScheme(uri.getScheme())) {
+            try {
+                Intent view = new Intent(Intent.ACTION_VIEW);
+                if (intent.getType() != null && !intent.getType().isEmpty()) {
+                    view.setDataAndType(uri, intent.getType());
+                } else {
+                    view.setData(uri);
+                }
+                view.putExtra("skip_fast_installer", true);
+                view.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(view);
+                finish();
+                return;
+            } catch (Throwable ignored) {}
+        }
         final Uri targetUri = uri;
 
         loadingBox.setVisibility(View.VISIBLE);

@@ -23,6 +23,7 @@ public final class SecurityGuardsTest {
         testContentLengthAndFileName();
         testZipSlipProtection();
         testArchiveQuota();
+        testUriAndProviderGuards();
         System.out.println("SecurityGuardsTest: ALL " + passed + " assertions PASSED");
     }
 
@@ -101,5 +102,34 @@ public final class SecurityGuardsTest {
             threwTraversal = true;
         }
         check(threwTraversal, "unsafe entry rejected by quota");
+    }
+
+    private static void testUriAndProviderGuards() {
+        check(SecurityGuards.isLocalInstallScheme("content"), "content scheme allowed");
+        check(SecurityGuards.isLocalInstallScheme("FILE"), "file scheme case-insensitive allowed");
+        check(!SecurityGuards.isLocalInstallScheme("https"), "https rejected for intercept");
+        check(!SecurityGuards.isLocalInstallScheme("http"), "http rejected for intercept");
+        check(!SecurityGuards.isLocalInstallScheme("market"), "market rejected for intercept");
+        check(!SecurityGuards.isLocalInstallScheme(null), "null scheme rejected");
+
+        check(SecurityGuards.isWebScheme("https"), "https is web scheme");
+        check(SecurityGuards.isWebScheme("HTTP"), "http is web scheme");
+        check(!SecurityGuards.isWebScheme("content"), "content is not web scheme");
+
+        check(SecurityGuards.hasInstallableExtension("/Download/KernelSU.apk"), "apk ext matched");
+        check(SecurityGuards.hasInstallableExtension("/Download/GrantToast.ZIP"), "zip ext case-insensitive matched");
+        check(!SecurityGuards.hasInstallableExtension("/Download/readme.txt"), "txt ext rejected");
+
+        check("/storage/emulated/0/Download/LSP_Store/LSP-Store-1.19.0.apk".equals(
+                SecurityGuards.extractStoragePathFromProviderPath(
+                        "/root/storage/emulated/0/Download/LSP_Store/LSP-Store-1.19.0.apk")),
+                "rootexplorer provider path extracted");
+        check("/storage/emulated/0/Download/app.apk".equals(
+                SecurityGuards.extractStoragePathFromProviderPath("/files/sdcard/Download/app.apk")),
+                "sdcard provider path normalized");
+        check(SecurityGuards.extractStoragePathFromProviderPath("/root/data/data/com.foo/a.apk") == null,
+                "data path rejected");
+        check(SecurityGuards.extractStoragePathFromProviderPath("/root/storage/emulated/0/../../etc/passwd") == null,
+                "traversal rejected");
     }
 }

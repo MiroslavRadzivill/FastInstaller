@@ -347,19 +347,15 @@ public class InstallerHook extends XposedModule {
             }
             shouldRedirect = true;
         } else if (Intent.ACTION_INSTALL_PACKAGE.equals(action)) {
-            shouldRedirect = true;
+            Uri data = intent.getData();
+            shouldRedirect = (data == null) || SecurityGuards.isLocalInstallScheme(data.getScheme());
         } else if (Intent.ACTION_VIEW.equals(action)) {
             String type = intent.getType();
             Uri data = intent.getData();
-            String path = data != null ? data.toString().toLowerCase() : "";
-            shouldRedirect = "application/vnd.android.package-archive".equalsIgnoreCase(type)
-                    || path.endsWith(".apk")
-                    || path.endsWith(".apks")
-                    || path.endsWith(".apkm")
-                    || path.endsWith(".xapk")
-                    || path.endsWith(".zip")
-                    || path.endsWith(".rar")
-                    || path.endsWith(".7z");
+            if (data != null && SecurityGuards.isLocalInstallScheme(data.getScheme())) {
+                shouldRedirect = "application/vnd.android.package-archive".equalsIgnoreCase(type)
+                        || SecurityGuards.hasInstallableExtension(data.getPath());
+            }
         }
 
         if (!shouldRedirect) return;

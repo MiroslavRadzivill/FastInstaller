@@ -140,6 +140,7 @@ public final class PackageInspector {
             if (!tmpDir.exists()) tmpDir.mkdirs();
             cleanupOldTemp(tmpDir);
             workingFile = new File(tmpDir, "pkg_" + System.currentTimeMillis() + "_" + sanitizeName(fileName));
+            boolean copied = false;
             try (InputStream in = context.getContentResolver().openInputStream(uri);
                  FileOutputStream out = new FileOutputStream(workingFile)) {
                 if (in == null) throw new IllegalStateException(tr(R.string.err_open_file));
@@ -148,9 +149,23 @@ public final class PackageInspector {
                 while ((n = in.read(buf)) > 0) {
                     out.write(buf, 0, n);
                 }
+                copied = true;
+            } catch (Exception openEx) {
+                workingFile.delete();
+                String fallbackPath = resolveRealPathFromContentUri(context, uri);
+                File fallbackFile = (fallbackPath != null) ? new File(fallbackPath) : null;
+                if (fallbackFile != null && isAllowedStorageFallback(fallbackFile)) {
+                    workingFile = fallbackFile;
+                    result.isTempCopy = false;
+                    result.realFilePath = fallbackFile.getAbsolutePath();
+                } else {
+                    throw openEx;
+                }
             }
-            result.isTempCopy = true;
-            result.realFilePath = resolveRealPathFromContentUri(context, uri);
+            if (copied) {
+                result.isTempCopy = true;
+                result.realFilePath = resolveRealPathFromContentUri(context, uri);
+            }
         }
 
         result.sourceFile = workingFile;
@@ -1317,8 +1332,26 @@ public final class PackageInspector {
             }
             String p = queryDataColumn(context, uri);
             if (p != null) return p;
+            String embedded = SecurityGuards.extractStoragePathFromProviderPath(uri.getPath());
+            if (embedded != null) {
+                File f = new File(embedded);
+                if (isAllowedStorageFallback(f)) return f.getAbsolutePath();
+            }
         } catch (Throwable ignored) {}
         return null;
+    }
+
+    private static boolean isAllowedStorageFallback(File f) {
+        try {
+            if (f == null || !f.exists() || !f.isFile() || !f.canRead()) return false;
+            String canon = f.getCanonicalPath();
+            if (canon.startsWith("/storage/")) return true;
+            String ext = android.os.Environment.getExternalStorageDirectory().getCanonicalPath();
+            if (!ext.endsWith(File.separator)) ext += File.separator;
+            return canon.startsWith(ext);
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
 
     private static String queryDataColumn(Context context, Uri uri) {

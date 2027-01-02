@@ -136,6 +136,53 @@ public final class SecurityGuards {
         }
     }
 
+    public static boolean isLocalInstallScheme(String scheme) {
+        return "content".equalsIgnoreCase(scheme) || "file".equalsIgnoreCase(scheme);
+    }
+
+    public static boolean isWebScheme(String scheme) {
+        return "http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme);
+    }
+
+    public static boolean hasInstallableExtension(String path) {
+        if (path == null || path.isEmpty()) return false;
+        String lower = path.toLowerCase(java.util.Locale.US);
+        return lower.endsWith(".apk")
+                || lower.endsWith(".apks")
+                || lower.endsWith(".apkm")
+                || lower.endsWith(".xapk")
+                || lower.endsWith(".zip")
+                || lower.endsWith(".rar")
+                || lower.endsWith(".7z");
+    }
+
+    /**
+     * Extracts a safe local storage path embedded in file-manager FileProvider paths
+     * such as {@code /root/storage/emulated/0/Download/app.apk}. Rejects traversal and
+     * paths outside {@code /storage/} (or {@code /sdcard/}).
+     */
+    public static String extractStoragePathFromProviderPath(String uriPath) {
+        if (uriPath == null || uriPath.isEmpty() || uriPath.indexOf('\0') >= 0
+                || uriPath.indexOf('\\') >= 0) {
+            return null;
+        }
+        String candidate = null;
+        int storageIdx = uriPath.indexOf("/storage/");
+        if (storageIdx >= 0) {
+            candidate = uriPath.substring(storageIdx);
+        } else {
+            int sdcardIdx = uriPath.indexOf("/sdcard/");
+            if (sdcardIdx >= 0) {
+                candidate = "/storage/emulated/0/" + uriPath.substring(sdcardIdx + "/sdcard/".length());
+            }
+        }
+        if (candidate == null || !candidate.startsWith("/storage/")) return null;
+        for (String seg : candidate.split("/")) {
+            if ("..".equals(seg) || ".".equals(seg)) return null;
+        }
+        return candidate;
+    }
+
     /**
      * Enforces maximum entry count and total uncompressed byte budget during archive inspection/extraction.
      */
