@@ -1,5 +1,8 @@
 # Changelog
 
+## v4.0.1
+- **Collapsible Recent Files card:** tap the `Recent Files` header (shows item count pill and animated chevron, or amber `!` badge when all-files access is missing) to expand/collapse the list with smooth transition. Defaults to collapsed so `System & Interception` sits visibly above the floating bottom bar, and remembers your choice (`PrefsHelper.KEY_RECENT_EXPANDED`). Batch select button appears only when expanded.
+
 ## v3.0.1
 - **Fixed stepper label clipping:** switched `InstallActivity` progress stepper to a 2-row layout (aligned dots/lines row + equal-weight full-width labels row) so labels never clip (`Подготовка` / `Установка` / `dex2oat`).
 - **Cleaner completion state:** localized live timer (`%1$s с` / `%1$s s`), removed duplicate timer next to `Installed in X.XX s`, tinted progress bar green on completion, and localized `16 КБ ELF` / `4 КБ ELF` chips.

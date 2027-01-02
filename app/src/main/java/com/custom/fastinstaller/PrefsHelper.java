@@ -39,6 +39,7 @@ public final class PrefsHelper {
     // Local UI appearance keys (not synced to RemotePreferences)
     public static final String KEY_THEME_MODE = "ui_theme_mode";
     public static final String KEY_ACCENT_STYLE = "ui_accent_style";
+    public static final String KEY_RECENT_EXPANDED = "ui_recent_expanded";
 
     private static final String TAG = "FastInstallerPrefs";
     private static volatile XposedService xposedService;
@@ -361,5 +362,13 @@ public final class PrefsHelper {
     public static void setAccentStyle(Context context, String style) {
         String clean = ("indigo".equals(style) || "emerald".equals(style) || "dynamic".equals(style)) ? style : "ice";
         prefs(context).edit().putString(KEY_ACCENT_STYLE, clean).apply();
+    }
+
+    public static boolean isRecentFilesExpanded(Context context) {
+        return prefs(context).getBoolean(KEY_RECENT_EXPANDED, false);
+    }
+
+    public static void setRecentFilesExpanded(Context context, boolean expanded) {
+        prefs(context).edit().putBoolean(KEY_RECENT_EXPANDED, expanded).apply();
     }
 }

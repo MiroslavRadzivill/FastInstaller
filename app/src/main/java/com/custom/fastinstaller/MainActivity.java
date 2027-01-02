@@ -85,9 +85,14 @@ public class MainActivity extends Activity {
     private final TextView[] tabButtons = new TextView[3];
     private final View[] tabContainers = new View[3];
 
+    private LinearLayout recentCard;
+    private LinearLayout recentToggleArea;
+    private TextView recentCountBadge;
+    private ImageView recentChevron;
     private LinearLayout recentListBox;
     private Button recentInstallBatchBtn;
     private Button recentQueueToggleBtn;
+    private boolean recentFilesExpanded = false;
     private boolean recentSelectMode = false;
     private final Set<String> selectedRecentPaths = new HashSet<>();
     private final List<File> cachedRecentFiles = new ArrayList<>();
@@ -407,11 +412,21 @@ public class MainActivity extends Activity {
 
         col.addView(pickCard);
 
-        // Recent APKs Card (1-tap install + Queue batch mode)
-        LinearLayout recentCard = makeGlassSection();
+        // Recent APKs Card (collapsible + 1-tap install + Queue batch mode)
+        recentFilesExpanded = PrefsHelper.isRecentFilesExpanded(this);
+        recentCard = makeGlassSection();
         LinearLayout recentHeader = new LinearLayout(this);
         recentHeader.setOrientation(LinearLayout.HORIZONTAL);
         recentHeader.setGravity(Gravity.CENTER_VERTICAL);
+
+        recentToggleArea = new LinearLayout(this);
+        recentToggleArea.setOrientation(LinearLayout.HORIZONTAL);
+        recentToggleArea.setGravity(Gravity.CENTER_VERTICAL);
+        recentToggleArea.setMinimumHeight(dp(32));
+        recentToggleArea.setPadding(0, dp(2), dp(8), dp(2));
+        recentToggleArea.setClickable(true);
+        recentToggleArea.setFocusable(true);
+        GlassUi.attachSquish(recentToggleArea);
 
         TextView recentTitle = new TextView(this);
         recentTitle.setText(getString(R.string.sec_recent_files).toUpperCase(Locale.ROOT));
@@ -419,7 +434,49 @@ public class MainActivity extends Activity {
         recentTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
         recentTitle.setTypeface(Typeface.DEFAULT_BOLD);
         recentTitle.setLetterSpacing(0.06f);
-        recentHeader.addView(recentTitle, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        recentToggleArea.addView(recentTitle, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        recentCountBadge = new TextView(this);
+        recentCountBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+        recentCountBadge.setTypeface(Typeface.DEFAULT_BOLD);
+        recentCountBadge.setGravity(Gravity.CENTER);
+        recentCountBadge.setMinWidth(dp(20));
+        recentCountBadge.setPadding(dp(6), dp(1), dp(6), dp(1));
+        recentCountBadge.setVisibility(View.GONE);
+        LinearLayout.LayoutParams cbLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        cbLp.setMarginStart(dp(8));
+        recentToggleArea.addView(recentCountBadge, cbLp);
+
+        recentChevron = new ImageView(this);
+        recentChevron.setImageResource(R.drawable.ic_chevron_down);
+        recentChevron.setColorFilter(accentColor);
+        recentChevron.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        recentChevron.setRotation(recentFilesExpanded ? 180f : 0f);
+        LinearLayout.LayoutParams chLp = new LinearLayout.LayoutParams(dp(18), dp(18));
+        chLp.setMarginStart(dp(4));
+        recentToggleArea.addView(recentChevron, chLp);
+
+        recentToggleArea.setOnClickListener(v -> {
+            recentFilesExpanded = !recentFilesExpanded;
+            PrefsHelper.setRecentFilesExpanded(this, recentFilesExpanded);
+            if (!recentFilesExpanded) {
+                recentSelectMode = false;
+                selectedRecentPaths.clear();
+            }
+            try {
+                if (recentCard != null && recentCard.getParent() instanceof ViewGroup) {
+                    android.transition.AutoTransition tr = new android.transition.AutoTransition();
+                    tr.setDuration(180);
+                    android.transition.TransitionManager.beginDelayedTransition(
+                            (ViewGroup) recentCard.getParent(), tr);
+                }
+            } catch (Throwable ignored) {}
+            renderRecentFiles(true);
+        });
+        recentHeader.addView(recentToggleArea, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         recentQueueToggleBtn = new Button(this);
         recentQueueToggleBtn.setText(R.string.btn_select_batch);
@@ -431,6 +488,7 @@ public class MainActivity extends Activity {
         recentQueueToggleBtn.setBackground(GlassUi.makeClearGlassPill(this, 14));
         recentQueueToggleBtn.setStateListAnimator(null);
         recentQueueToggleBtn.setPadding(dp(10), 0, dp(10), 0);
+        recentQueueToggleBtn.setVisibility(View.GONE);
         recentQueueToggleBtn.setOnClickListener(v -> {
             recentSelectMode = !recentSelectMode;
             if (!recentSelectMode) selectedRecentPaths.clear();
@@ -442,6 +500,7 @@ public class MainActivity extends Activity {
 
         recentListBox = new LinearLayout(this);
         recentListBox.setOrientation(LinearLayout.VERTICAL);
+        recentListBox.setVisibility(recentFilesExpanded ? View.VISIBLE : View.GONE);
         LinearLayout.LayoutParams rlLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         rlLp.topMargin = dp(6);
@@ -462,6 +521,7 @@ public class MainActivity extends Activity {
         rbLp.topMargin = dp(10);
         recentCard.addView(recentInstallBatchBtn, rbLp);
         col.addView(recentCard);
+        updateRecentHeaderState(false);
         loadRecentFiles();
 
         // System & Interception Card
@@ -1609,8 +1669,60 @@ public class MainActivity extends Activity {
         });
     }
 
+    private void updateRecentHeaderState(boolean animate) {
+        int count = cachedRecentFiles.size();
+        boolean needsStoragePerm = Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager();
+        if (recentCountBadge != null) {
+            if (count > 0) {
+                recentCountBadge.setText(String.valueOf(count));
+                recentCountBadge.setTextColor(accentColor);
+                recentCountBadge.setBackground(GlassUi.makeBadgePill(
+                        this,
+                        (accentColor & 0x00FFFFFF) | (isDark ? 0x22000000 : 0x18000000),
+                        (accentColor & 0x00FFFFFF) | (isDark ? 0x55000000 : 0x44000000),
+                        10));
+                recentCountBadge.setVisibility(View.VISIBLE);
+            } else if (needsStoragePerm) {
+                recentCountBadge.setText("!");
+                recentCountBadge.setTextColor(isDark ? Color.parseColor("#FBBF24") : Color.parseColor("#B45309"));
+                recentCountBadge.setBackground(GlassUi.makeBadgePill(
+                        this, isDark ? 0x22F59E0B : 0x18D97706, isDark ? 0x55F59E0B : 0x44D97706, 10));
+                recentCountBadge.setVisibility(View.VISIBLE);
+            } else {
+                recentCountBadge.setVisibility(View.GONE);
+            }
+        }
+        if (recentChevron != null) {
+            float target = recentFilesExpanded ? 180f : 0f;
+            if (animate) {
+                recentChevron.animate().rotation(target).setDuration(180).start();
+            } else {
+                recentChevron.animate().cancel();
+                recentChevron.setRotation(target);
+            }
+        }
+        if (recentToggleArea != null) {
+            String desc = getString(R.string.sec_recent_files) + (count > 0 ? " (" + count + ")" : "");
+            recentToggleArea.setContentDescription(desc);
+        }
+    }
+
     private void renderRecentFiles() {
+        renderRecentFiles(false);
+    }
+
+    private void renderRecentFiles(boolean animateHeader) {
         if (recentListBox == null) return;
+        updateRecentHeaderState(animateHeader);
+
+        if (!recentFilesExpanded) {
+            recentListBox.setVisibility(View.GONE);
+            if (recentQueueToggleBtn != null) recentQueueToggleBtn.setVisibility(View.GONE);
+            if (recentInstallBatchBtn != null) recentInstallBatchBtn.setVisibility(View.GONE);
+            return;
+        }
+
+        recentListBox.setVisibility(View.VISIBLE);
         recentListBox.removeAllViews();
 
         if (recentQueueToggleBtn != null) {
